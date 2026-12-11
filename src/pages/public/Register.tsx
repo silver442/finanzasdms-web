@@ -4,6 +4,8 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { CheckCircle, Eye, EyeOff, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import GoogleAuthButton from '../../components/GoogleAuthButton';
+import TurnstileWidget from '../../components/TurnstileWidget';
+import { useTurnstile } from '../../hooks/useTurnstile';
 
 const svgPattern = `<svg width="400" height="400" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots" x="40" y="40" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="2" fill="rgba(5, 150, 105, 0.15)"/></pattern></defs><rect width="400" height="400" fill="none"/><rect width="400" height="400" fill="url(#dots)"/></svg>`;
 
@@ -12,6 +14,7 @@ export default function Register() {
   const [registered, setRegistered] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const turnstile = useTurnstile();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -21,6 +24,7 @@ export default function Register() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!turnstile.token) return;
 
     if (formData.password !== formData.confirmPassword) {
       toast.error('Las contraseñas no coinciden');
@@ -38,11 +42,13 @@ export default function Register() {
       await axios.post(`${import.meta.env.VITE_API_URL}/auth/register`, {
         name: formData.name,
         email: formData.email,
-        password: formData.password
+        password: formData.password,
+        turnstileToken: turnstile.token,
       });
 
       setRegistered(true);
     } catch (error: any) {
+      turnstile.reset();
       const message = error.response?.data?.message || 'Error al crear la cuenta. Intenta de nuevo.';
       toast.error(Array.isArray(message) ? message[0] : message);
     } finally {
@@ -210,9 +216,11 @@ export default function Register() {
               </div>
             </div>
 
+            <TurnstileWidget key={turnstile.widgetKey} onToken={turnstile.setToken} />
+
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !turnstile.token}
               className="w-full px-4 py-3 bg-brand-green hover:bg-brand-green-light text-white font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand-green/30"
             >
               {isLoading ? 'Creando cuenta...' : 'Crear cuenta'}
