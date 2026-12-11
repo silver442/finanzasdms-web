@@ -1,18 +1,9 @@
 {
-  "headers": [
-    {
-      "source": "/(sw.js|registerSW.js|index.html|manifest.webmanifest)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
-    },
-    {
-      "source": "/assets/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
-    }
-  ],
-  "rewrites": [
+  "redirects": [
     {
       "source": "/(.*)",
-      "destination": "/"
+      "destination": "https://cashi.dev/$1",
+      "permanent": true
     }
   ]
 }
