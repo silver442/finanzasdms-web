@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cashi-web",
+  "compatibility_date": "2026-12-01",
+  // SPA estática (Vite): sin worker. Las rutas que no son archivo sirven index.html (200),
+  // igual que el rewrite de vercel.json. Cache-Control en public/_headers.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
