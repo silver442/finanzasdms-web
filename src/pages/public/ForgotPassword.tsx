@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
+import TurnstileWidget from '../../components/TurnstileWidget';
+import { useTurnstile } from '../../hooks/useTurnstile';
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -10,15 +12,19 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const turnstile = useTurnstile();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!turnstile.token) return;
     setIsLoading(true);
     try {
-      await axios.post(`${API}/auth/forgot-password`, { email });
+      await axios.post(`${API}/auth/forgot-password`, { email, turnstileToken: turnstile.token });
       setSent(true);
-    } catch {
-      toast.error('Ocurrió un error. Intenta de nuevo.');
+    } catch (error) {
+      turnstile.reset();
+      const msg: string = axios.isAxiosError(error) ? (error.response?.data?.message ?? '') : '';
+      toast.error(msg.includes('verificación de seguridad') ? msg : 'Ocurrió un error. Intenta de nuevo.');
     } finally {
       setIsLoading(false);
     }
@@ -84,9 +90,11 @@ export default function ForgotPassword() {
                 />
               </div>
 
+              <TurnstileWidget key={turnstile.widgetKey} onToken={turnstile.setToken} />
+
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || !turnstile.token}
                 className="w-full bg-brand-green hover:bg-brand-green-light text-white font-bold py-2.5 px-4 rounded-xl transition-all shadow-lg shadow-brand-green/20 disabled:opacity-50"
               >
                 {isLoading ? 'Enviando...' : 'Enviar enlace de recuperación'}
