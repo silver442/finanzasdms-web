@@ -13,6 +13,7 @@
     "preview:cf": "npm run build && wrangler dev"
   },
   "dependencies": {
+    "@marsidev/react-turnstile": "^1.7.0",
     "@react-oauth/google": "^0.13.5",
     "axios": "^1.16.0",
     "lucide-react": "^1.14.0",
