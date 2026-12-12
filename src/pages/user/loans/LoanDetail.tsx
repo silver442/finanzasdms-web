@@ -8,6 +8,8 @@ import {
   Clock, Ban, Banknote, X, Paperclip, MessageCircle, AlertTriangle,
 } from 'lucide-react';
 import LoanHeaderMedia from '../../../components/LoanHeaderMedia';
+import ArrearsBadges from '../../../components/loans/ArrearsBadges';
+import { getLoanArrears, totalScheduledDebt } from '../../../utils/loanArrears';
 
 interface AdminBank { id: string; bankName: string; clabe: string; accountHolder: string; }
 
@@ -19,7 +21,7 @@ interface PaymentRequestRecord {
 interface Installment {
   id: string; number: number; dueDate: string;
   amountDue: string | number; amountPaid: string | number;
-  status: 'PENDING' | 'PARTIAL' | 'PAID';
+  status: 'PENDING' | 'PARTIAL' | 'PAID' | 'OVERDUE';
   lateFeeAmount?: string | number;
   loanId: string;
   paymentRequests?: PaymentRequestRecord[];
@@ -43,12 +45,6 @@ const fmt = (v: string | number) =>
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
-
-function daysLate(dueDate: string, status: Installment['status']): number {
-  if (status === 'PAID') return 0;
-  const diff = Date.now() - new Date(dueDate).getTime();
-  return diff > 0 ? Math.floor(diff / (1000 * 60 * 60 * 24)) : 0;
-}
 
 function generateSATCode(): string {
   return 'F0' + Math.floor(Math.random() * 1e8).toString().padStart(8, '0');
@@ -79,6 +75,7 @@ export default function LoanDetail() {
 
   // Modal abonar
   const [payTarget, setPayTarget] = useState<Installment | null>(null);
+  const [isConsolidatedPay, setIsConsolidatedPay] = useState(false);
   const [payRegistered, setPayRegistered] = useState(false);
   const [satCode, setSatCode] = useState('');
   const [payForm, setPayForm] = useState({ amount: '', bankId: '', reference: '', receipt: null as File | null });
@@ -158,13 +155,16 @@ export default function LoanDetail() {
     finally { setIsPaying(false); }
   };
 
-  const openPay = (inst: Installment) => {
+  // amountOverride: pago consolidado de las cuotas vencidas; se registra contra la más antigua
+  // y el motor de pagos cubre las demás en orden.
+  const openPay = (inst: Installment, amountOverride?: number) => {
     const code = generateSATCode();
     setSatCode(code);
     setPayTarget(inst);
+    setIsConsolidatedPay(amountOverride !== undefined);
     setPayRegistered(false);
     setPayForm({
-      amount: String(Math.max(0, Number(inst.amountDue) - Number(inst.amountPaid))),
+      amount: String(amountOverride ?? Math.max(0, Number(inst.amountDue) - Number(inst.amountPaid))),
       bankId: '', reference: code, receipt: null,
     });
   };
@@ -176,6 +176,13 @@ export default function LoanDetail() {
 
   const totalPaid = loan.installments.reduce((a, i) => a + Number(i.amountPaid), 0);
   const totalDue  = loan.installments.reduce((a, i) => a + Number(i.amountDue), 0);
+  const scheduledDebt = totalScheduledDebt(loan.installments);
+  const arrears = getLoanArrears(loan.installments);
+  const overdueIds = new Set(arrears.overdue.map(i => i.id));
+  const oldestOverdue = loan.installments.find(i => i.id === arrears.overdue[0]?.id);
+  const overdueBalance = (i: { amountDue: string | number; amountPaid: string | number }) =>
+    Math.max(0, Number(i.amountDue) - Number(i.amountPaid));
+  const payOverdue = () => { if (oldestOverdue) openPay(oldestOverdue, arrears.amountDueToday); };
   const debtActual = Math.max(0, totalDue - totalPaid);
   const progress = totalDue > 0 ? Math.min((totalPaid / totalDue) * 100, 100) : 0;
   const progressColor = progress >= 75 ? 'bg-brand-green' : progress >= 40 ? 'bg-brand-violet' : 'bg-sky-500';
@@ -219,7 +226,7 @@ export default function LoanDetail() {
           {totalDue > 0 && (
             <div className="text-center sm:text-right shrink-0">
               <p className="text-xs text-text-muted uppercase tracking-wider font-semibold mb-0.5">Deuda total pactada</p>
-              <p className="text-xl font-extrabold text-brand-green-light">{fmt(totalDue)}</p>
+              <p className="text-xl font-extrabold text-brand-green-light">{fmt(scheduledDebt)}</p>
             </div>
           )}
         </div>
@@ -327,9 +334,30 @@ export default function LoanDetail() {
       {/* Tabla de amortización (solo préstamos con cuotas) */}
       {(isActive || isPaid) && loan.installments.length > 0 && (
         <div className="bg-surface-card border border-surface-border rounded-2xl overflow-hidden mb-6">
-          <div className="p-5 border-b border-surface-border">
+          <div className="p-5 border-b border-surface-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <h2 className="text-base font-bold text-white">Tabla de Amortización</h2>
+            <ArrearsBadges daysLate={arrears.daysLate} accumulatedLateFee={arrears.accumulatedLateFee} />
           </div>
+
+          {/* Resumen de pago consolidado: lo exigible hoy sin sumar filas */}
+          {isActive && oldestOverdue && (
+            <div className="m-5 mb-0 bg-red-500/5 border border-red-500/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p className="text-xs text-text-muted uppercase tracking-wider font-semibold">Total exigible hoy</p>
+                <p className="text-2xl font-extrabold text-white">{fmt(arrears.amountDueToday)}</p>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  {arrears.overdue.length} {arrears.overdue.length === 1 ? 'cuota vencida' : 'cuotas vencidas'}
+                  {arrears.accumulatedLateFee > 0 && <> · incluye {fmt(arrears.accumulatedLateFee)} de mora</>}
+                </p>
+              </div>
+              <button
+                onClick={payOverdue}
+                className="bg-brand-green hover:bg-brand-green-light text-white font-bold rounded-xl px-4 py-2 transition-all shadow-lg shadow-brand-green/20 text-sm"
+              >
+                Pagar total exigible
+              </button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead>
@@ -338,8 +366,6 @@ export default function LoanDetail() {
                   <th className="px-4 py-3 font-semibold">Vencimiento</th>
                   <th className="px-4 py-3 font-semibold text-right">A Pagar</th>
                   <th className="px-4 py-3 font-semibold text-right">Abonado</th>
-                  <th className="px-4 py-3 font-semibold text-center">Días Retraso</th>
-                  <th className="px-4 py-3 font-semibold text-right">Interés Moratorio</th>
                   <th className="px-4 py-3 font-semibold text-center">Estado</th>
                   <th className="px-4 py-3 font-semibold text-center">Acción</th>
                 </tr>
@@ -348,26 +374,25 @@ export default function LoanDetail() {
                 {loan.installments.map(inst => {
                   const isPaidInst  = inst.status === 'PAID';
                   const isPartial   = inst.status === 'PARTIAL';
-                  const late        = daysLate(inst.dueDate, inst.status);
-                  const lateFee     = Number(inst.lateFeeAmount ?? 0);
+                  const isAnchor    = isActive && inst.id === arrears.anchorId;
+                  // Vencida que se acumula en la cuota vigente (solo visual; la BD conserva cada cuota)
+                  const isRolledUp  = isActive && overdueIds.has(inst.id) && !isAnchor;
+                  const carried     = isAnchor
+                    ? arrears.overdue.filter(o => o.id !== inst.id).reduce((a, o) => a + overdueBalance(o), 0)
+                    : 0;
 
                   return (
-                    <tr key={inst.id} className={`hover:bg-surface-elevated/20 ${isPaidInst ? 'opacity-70' : ''}`}>
+                    <tr key={inst.id} className={`hover:bg-surface-elevated/20 ${isPaidInst ? 'opacity-70' : isRolledUp ? 'opacity-60' : ''}`}>
                       <td className="px-4 py-3 text-text-secondary">{inst.number}</td>
-                      <td className="px-4 py-3 text-text-primary whitespace-nowrap">{fmtDate(inst.dueDate)}</td>
-                      <td className="px-4 py-3 text-right text-text-primary whitespace-nowrap">{fmt(inst.amountDue)}</td>
+                      <td className={`px-4 py-3 whitespace-nowrap ${isRolledUp ? 'text-red-400' : 'text-text-primary'}`}>{fmtDate(inst.dueDate)}</td>
+                      <td className="px-4 py-3 text-right text-text-primary whitespace-nowrap">
+                        <span className={isRolledUp ? 'line-through text-text-muted' : ''}>{fmt(inst.amountDue)}</span>
+                        {carried > 0 && (
+                          <span className="block text-xs text-orange-400 font-semibold">+ {fmt(carried)} de cuotas vencidas</span>
+                        )}
+                      </td>
                       <td className={`px-4 py-3 text-right font-medium whitespace-nowrap ${isPaidInst ? 'text-brand-green-light' : isPartial ? 'text-brand-violet' : 'text-white'}`}>
                         {fmt(inst.amountPaid)}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {late > 0
-                          ? <span className="bg-red-500/20 text-red-400 text-xs px-2 py-0.5 rounded font-semibold">{late}d</span>
-                          : <span className="text-text-muted">—</span>}
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {lateFee > 0
-                          ? <span className="text-orange-400 font-semibold">{fmt(lateFee)}</span>
-                          : <span className="text-text-muted">—</span>}
                       </td>
                       <td className="px-4 py-3 text-center">
                         {isPaidInst
@@ -377,9 +402,9 @@ export default function LoanDetail() {
                             : <Circle size={18} className="text-text-muted mx-auto" />}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        {!isPaidInst && isActive && (
+                        {!isPaidInst && isActive && !isRolledUp && (
                           <button
-                            onClick={() => openPay(inst)}
+                            onClick={() => (isAnchor ? payOverdue() : openPay(inst))}
                             className="text-xs bg-brand-green/20 hover:bg-brand-green/30 text-brand-green-light border border-brand-green/30 px-3 py-1 rounded-lg transition-colors font-medium"
                           >
                             Abonar
@@ -425,7 +450,7 @@ export default function LoanDetail() {
             <div className="flex justify-between items-center p-6 border-b border-surface-border">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <CreditCard size={20} className="text-brand-green-light" />
-                Registrar Abono — Cuota #{payTarget.number}
+                {isConsolidatedPay ? 'Registrar Pago — Cuotas vencidas' : `Registrar Abono — Cuota #${payTarget.number}`}
               </h3>
               <button
                 onClick={() => { setPayTarget(null); setPayRegistered(false); setSatCode(''); setPayForm({ amount: '', bankId: '', reference: '', receipt: null }); }}
