@@ -132,6 +132,7 @@ export default function SuperEditInstallmentModal({ installment, onClose, onSave
             {currentFee > 0 && (
               <p className="text-xs text-text-muted mt-1">Mora actual: {fmt(currentFee)}</p>
             )}
+            <p className="text-xs text-text-muted mt-1">"A pagar" ya incluye la mora: si solo cambias la mora, se ajusta en la misma diferencia.</p>
           </div>
 
           <p className="text-xs text-text-muted">

@@ -11,6 +11,8 @@ import LoanHeaderMedia from '../../components/LoanHeaderMedia';
 import SuperEditLoanModal from '../../components/SuperEditLoanModal';
 import SuperEditInstallmentModal from '../../components/SuperEditInstallmentModal';
 import { uploadLoanImage } from '../../utils/loanImage';
+import { getLoanArrears } from '../../utils/loanArrears';
+import ArrearsBadges from '../../components/loans/ArrearsBadges';
 
 interface PaymentRecord {
   id: string; amount: string | number;
@@ -51,12 +53,6 @@ const fmt = (v: string | number) =>
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
 
-function daysLate(dueDate: string, status: Installment['status']): number {
-  if (status === 'PAID') return 0;
-  const diff = Date.now() - new Date(dueDate).getTime();
-  return diff > 0 ? Math.floor(diff / (1000 * 60 * 60 * 24)) : 0;
-}
-
 function getStoredRole(): string | null {
   try {
     const raw = localStorage.getItem('user');
@@ -85,7 +81,7 @@ export default function AdminLoanDetail() {
     try {
       const { data } = await axios.get<ActiveLoan[]>(`${API}/loans/all`, { headers: authHeaders() });
       const found = data.find(l => l.id === id);
-      if (!found) { toast.error('Préstamo no encontrado'); navigate('/admin/active-loans'); return; }
+      if (!found) { toast.error('Préstamo no encontrado'); navigate('/admin/requests'); return; }
       setLoan(found);
     } catch {
       toast.error('No se pudo cargar el préstamo');
@@ -134,7 +130,7 @@ export default function AdminLoanDetail() {
     try {
       await axios.delete(`${API}/loans/${loan.id}`, { headers: authHeaders() });
       toast.success('Préstamo eliminado');
-      navigate('/admin/active-loans');
+      navigate('/admin/requests');
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Error al eliminar');
     } finally {
@@ -165,16 +161,17 @@ export default function AdminLoanDetail() {
   const pct       = totalDue > 0 ? Math.min((paid / totalDue) * 100, 100) : 0;
   const paidCount = loan.installments.filter(i => i.status === 'PAID').length;
   const progressColor = pct >= 75 ? 'bg-brand-green' : pct >= 40 ? 'bg-brand-violet-400' : 'bg-sky-500';
+  const arrears = getLoanArrears(loan.installments);
 
   return (
     <div className="p-6 md:p-8 text-white font-sans max-w-6xl mx-auto">
 
       {/* Back */}
       <button
-        onClick={() => navigate('/admin/active-loans')}
+        onClick={() => navigate(-1)}
         className="flex items-center gap-2 text-text-secondary hover:text-white transition-colors mb-6 text-sm font-semibold"
       >
-        <ArrowLeft size={18} /> Cartera Activa
+        <ArrowLeft size={18} /> Regresar
       </button>
 
       {/* Encabezado */}
@@ -261,8 +258,9 @@ export default function AdminLoanDetail() {
 
       {/* Tabla de amortización */}
       <div className="bg-surface-card border border-surface-border rounded-2xl overflow-hidden">
-        <div className="p-5 border-b border-surface-border">
+        <div className="p-5 border-b border-surface-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <h2 className="text-base font-bold text-white">Tabla de Amortización</h2>
+          <ArrearsBadges daysLate={arrears.daysLate} accumulatedLateFee={arrears.accumulatedLateFee} />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
@@ -272,8 +270,6 @@ export default function AdminLoanDetail() {
                 <th className="px-4 py-3 font-semibold">Vencimiento</th>
                 <th className="px-4 py-3 font-semibold text-right">A Pagar</th>
                 <th className="px-4 py-3 font-semibold text-right">Pagado</th>
-                <th className="px-4 py-3 font-semibold text-center">Días Retraso</th>
-                <th className="px-4 py-3 font-semibold text-right">Interés Moratorio</th>
                 <th className="px-4 py-3 font-semibold text-center">Estado</th>
                 <th className="px-4 py-3 font-semibold text-center">Ajustar</th>
               </tr>
@@ -282,8 +278,6 @@ export default function AdminLoanDetail() {
               {loan.installments.map(inst => {
                 const isPaid    = inst.status === 'PAID';
                 const isPartial = inst.status === 'PARTIAL';
-                const late      = daysLate(inst.dueDate, inst.status);
-                const lateFee   = Number(inst.lateFeeAmount ?? 0);
                 const isThis    = toggling === inst.id;
 
                 return (
@@ -293,16 +287,6 @@ export default function AdminLoanDetail() {
                     <td className={`px-4 py-3 text-right tabular-nums whitespace-nowrap ${isPaid ? 'text-text-muted' : 'text-white'}`}>{fmt(inst.amountDue)}</td>
                     <td className={`px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap ${isPaid ? 'text-brand-green-light' : isPartial ? 'text-brand-violet' : 'text-text-muted'}`}>
                       {fmt(inst.amountPaid)}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      {late > 0
-                        ? <span className="bg-red-500/20 text-red-400 text-xs px-2 py-0.5 rounded font-semibold">{late}d</span>
-                        : <span className="text-text-muted">—</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {lateFee > 0
-                        ? <span className="text-orange-400 font-semibold">{fmt(lateFee)}</span>
-                        : <span className="text-text-muted">—</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {isPaid

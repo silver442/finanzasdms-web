@@ -127,21 +127,21 @@ export default function Register() {
       </div>
 
       {/* Panel derecho — formulario */}
-      <div className="flex flex-col items-center justify-center w-full md:w-5/12 p-6 bg-surface-card">
+      <div className="flex flex-col items-center w-full md:w-5/12 px-6 overflow-y-auto bg-surface-card">
         {/* Logo en mobile */}
-        <Link to="/" className="md:hidden mb-8 flex items-center gap-2">
+        <Link to="/" className="md:hidden mt-8 flex items-center gap-2">
           <img src="/brand/cashi-logo.png" alt="Cashi" className="h-12 w-auto" />
         </Link>
 
         {/* Formulario */}
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-sm my-auto py-8">
           <Link to="/" className="inline-flex items-center gap-1 text-text-muted hover:text-text-secondary transition-colors text-sm font-medium mb-6">
             <ArrowLeft size={14} /> Volver al inicio
           </Link>
           <h2 className="text-3xl font-extrabold text-text-primary mb-2">Crear cuenta</h2>
-          <p className="text-text-secondary mb-8 text-sm">Toma el control de tu patrimonio hoy mismo</p>
+          <p className="text-text-secondary mb-6 text-sm">Toma el control de tu patrimonio hoy mismo</p>
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-text-secondary mb-2">
                 Nombre completo
