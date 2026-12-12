@@ -10,7 +10,7 @@ import {
   ShieldCheck, ClipboardList, DatabaseZap, ClipboardCheck,
   TrendingUp, BarChart2, Users, ChevronDown, ShoppingBag,
   X, ScrollText, PanelLeftClose, PanelLeftOpen,
-  KeyRound, SlidersHorizontal, HandCoins, Settings2, UserCheck, BadgeDollarSign, Wallet,
+  KeyRound, SlidersHorizontal, HandCoins, Settings2, UserCheck, BadgeDollarSign, Wallet, Briefcase,
 } from 'lucide-react';
 
 // ─── Helpers de localStorage ──────────────────────────────────────────────────
@@ -47,6 +47,7 @@ const adminModules = [
 // Solo SUPER_ADMIN (rutas protegidas con SuperAdminRoute en App.tsx)
 const superAdminModules = [
   { name: 'Validar Pagos',          path: '/admin/payments',     icon: ClipboardCheck    },
+  { name: 'Cartera Activa',         path: '/admin/active-loans', icon: Briefcase         },
   { name: 'Bancos',                 path: '/admin/banks',        icon: Landmark          },
   { name: 'Migrar Datos',           path: '/admin/migration',    icon: DatabaseZap       },
   { name: 'Bitácora de Auditoría',  path: '/admin/audit-logs',   icon: ScrollText        },

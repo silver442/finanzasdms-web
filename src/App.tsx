@@ -46,6 +46,7 @@ import AdminMigration from './pages/admin/AdminMigration';
 import AdminReferrals from './pages/admin/AdminReferrals';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminAuditLogs from './pages/admin/AdminAuditLogs';
+import AdminActiveLoans from './pages/admin/AdminActiveLoans';
 import AdminLoanLevels from './pages/admin/loan-levels/AdminLoanLevels';
 import AdminInvestorPayouts from './pages/admin/AdminInvestorPayouts';
 import AdminPlatformConfig from './pages/admin/AdminPlatformConfig';
@@ -145,9 +146,8 @@ function App() {
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/investor-applications" element={<AdminInvestorApplications />} />
           </Route>
-          {/* Cartera Activa se retiró: la reemplaza la cartera de inversionista */}
-          <Route path="/admin/active-loans" element={<Navigate to="/investor/wallet" replace />} />
           <Route element={<SuperAdminRoute />}>
+            <Route path="/admin/active-loans" element={<AdminActiveLoans />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
             <Route path="/admin/banks" element={<AdminBanks />} />
             <Route path="/admin/migration" element={<AdminMigration />} />
