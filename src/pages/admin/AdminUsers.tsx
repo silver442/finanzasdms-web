@@ -238,7 +238,7 @@ export default function AdminUsers() {
                 <th className="text-center px-5 py-3 text-text-secondary font-semibold">Familiar</th>
                 <th className="text-left px-5 py-3 text-text-secondary font-semibold">Código Referido</th>
                 <th className="text-center px-5 py-3 text-text-secondary font-semibold">Estado</th>
-                <th className="text-center px-5 py-3 text-text-secondary font-semibold">Acción</th>
+                {isSuperAdmin && <th className="text-center px-5 py-3 text-text-secondary font-semibold">Acción</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-700/50">
@@ -303,38 +303,40 @@ export default function AdminUsers() {
                       : <span className="bg-brand-green/20 text-brand-green-light text-xs font-bold px-2 py-1 rounded-full">ACTIVO</span>}
                   </td>
 
-                  {/* Acción — no abre el perfil */}
-                  <td className="px-5 py-4 text-center cursor-default" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                    <div className="inline-flex items-center gap-2">
-                      <button
-                        onClick={() => openEdit(user)}
-                        className="bg-brand-violet/10 hover:bg-brand-violet text-brand-violet hover:text-white border border-brand-violet/30 hover:border-brand-violet px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-                      >
-                        {user.referralCode ? 'Cambiar' : 'Asignar'}
-                      </button>
-                      {isSuperAdmin && !isSelf && user.role !== 'SUPER_ADMIN' && (
+                  {/* Acción (solo SUPER_ADMIN) — no abre el perfil */}
+                  {isSuperAdmin && (
+                    <td className="px-5 py-4 text-center cursor-default" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-2">
                         <button
-                          onClick={() => setRoleTarget(user)}
-                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${user.role === 'ADMIN'
-                            ? 'bg-surface-elevated/50 hover:bg-surface-elevated text-text-secondary hover:text-white border-surface-border'
-                            : 'bg-sky-500/10 hover:bg-sky-500 text-sky-400 hover:text-white border-sky-500/30'}`}
+                          onClick={() => openEdit(user)}
+                          className="bg-brand-violet/10 hover:bg-brand-violet text-brand-violet hover:text-white border border-brand-violet/30 hover:border-brand-violet px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
                         >
-                          {user.role === 'ADMIN' ? <><ShieldOff size={12} /> Quitar admin</> : <><ShieldCheck size={12} /> Hacer admin</>}
+                          {user.referralCode ? 'Cambiar' : 'Asignar'}
                         </button>
-                      )}
-                      {isSuperAdmin && !isSelf && (
-                        <button
-                          onClick={() => void handleToggleBlock(user)}
-                          disabled={togglingBlock === user.id}
-                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-50 ${user.isBlocked
-                            ? 'bg-brand-green/10 hover:bg-brand-green text-brand-green-light hover:text-white border-brand-green/30'
-                            : 'bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border-red-500/30'}`}
-                        >
-                          {user.isBlocked ? <><Unlock size={12} /> Desbloquear</> : <><Lock size={12} /> Bloquear</>}
-                        </button>
-                      )}
-                    </div>
-                  </td>
+                        {!isSelf && user.role !== 'SUPER_ADMIN' && (
+                          <button
+                            onClick={() => setRoleTarget(user)}
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${user.role === 'ADMIN'
+                              ? 'bg-surface-elevated/50 hover:bg-surface-elevated text-text-secondary hover:text-white border-surface-border'
+                              : 'bg-sky-500/10 hover:bg-sky-500 text-sky-400 hover:text-white border-sky-500/30'}`}
+                          >
+                            {user.role === 'ADMIN' ? <><ShieldOff size={12} /> Quitar admin</> : <><ShieldCheck size={12} /> Hacer admin</>}
+                          </button>
+                        )}
+                        {!isSelf && (
+                          <button
+                            onClick={() => void handleToggleBlock(user)}
+                            disabled={togglingBlock === user.id}
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-50 ${user.isBlocked
+                              ? 'bg-brand-green/10 hover:bg-brand-green text-brand-green-light hover:text-white border-brand-green/30'
+                              : 'bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border-red-500/30'}`}
+                          >
+                            {user.isBlocked ? <><Unlock size={12} /> Desbloquear</> : <><Lock size={12} /> Bloquear</>}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
                 );
               })}

@@ -2,8 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { Landmark, Plus, Pencil, Trash2, X, Check, RefreshCw, Lock } from 'lucide-react';
-import { isSuperAdminRole } from '../../utils/roles';
+import { Landmark, Plus, Pencil, Trash2, X, Check, RefreshCw } from 'lucide-react';
 
 interface AdminBank {
   id: string;
@@ -67,15 +66,6 @@ function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('token')}` };
 }
 
-function getCurrentRole(): string | null {
-  try {
-    const raw = localStorage.getItem('user');
-    return raw ? ((JSON.parse(raw) as { role?: string }).role ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
 function getCurrentAdminId(): string | null {
   try {
     const token = localStorage.getItem('token');
@@ -91,10 +81,9 @@ export default function AdminBanks() {
   const [banks, setBanks] = useState<AdminBank[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [currentAdminId] = useState<string | null>(getCurrentAdminId);
-  // SUPER_ADMIN: sus cuentas reciben los pagos SPEI de clientes. ADMIN: su cuenta recibe rendimientos.
-  const [isSuperAdmin] = useState(() => isSuperAdminRole(getCurrentRole()));
-  const ownBanks = isSuperAdmin ? banks.filter(b => b.userId === currentAdminId) : banks;
-  const otherBanks = isSuperAdmin ? banks.filter(b => b.userId !== currentAdminId) : [];
+  // Solo SUPER_ADMIN: sus cuentas reciben los pagos SPEI; aparte, las de rendimientos de admins/inversionistas
+  const ownBanks = banks.filter(b => b.userId === currentAdminId);
+  const otherBanks = banks.filter(b => b.userId !== currentAdminId);
 
   // Create form
   const [showCreate, setShowCreate] = useState(false);
@@ -128,7 +117,7 @@ export default function AdminBanks() {
       toast.error('Completa todos los campos');
       return;
     }
-    if (isSuperAdmin && !createForm.forClientPayments && !createForm.forInvestorFunding) {
+    if (!createForm.forClientPayments && !createForm.forInvestorFunding) {
       toast.error('Elige quién verá la cuenta');
       return;
     }
@@ -155,7 +144,7 @@ export default function AdminBanks() {
   };
 
   const isOwnSuperAdminBank = (id: string) =>
-    isSuperAdmin && banks.some(b => b.id === id && b.userId === currentAdminId);
+    banks.some(b => b.id === id && b.userId === currentAdminId);
 
   const handleSave = async () => {
     if (!editId) return;
@@ -249,18 +238,16 @@ export default function AdminBanks() {
           </div>
           {isOwnSuperAdminBank(bank.id) && <PurposeBadges bank={bank} />}
           </div>
-          {(isSuperAdmin || bank.userId === currentAdminId) && (
-            <div className="flex gap-2 shrink-0">
-              <button onClick={() => startEdit(bank)}
-                className="p-2 rounded-lg bg-surface-elevated hover:bg-surface-elevated text-text-primary hover:text-white transition-colors">
-                <Pencil size={15} />
-              </button>
-              <button onClick={() => setDeleteTarget(bank)}
-                className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors border border-red-500/20">
-                <Trash2 size={15} />
-              </button>
-            </div>
-          )}
+          <div className="flex gap-2 shrink-0">
+            <button onClick={() => startEdit(bank)}
+              className="p-2 rounded-lg bg-surface-elevated hover:bg-surface-elevated text-text-primary hover:text-white transition-colors">
+              <Pencil size={15} />
+            </button>
+            <button onClick={() => setDeleteTarget(bank)}
+              className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors border border-red-500/20">
+              <Trash2 size={15} />
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -276,25 +263,18 @@ export default function AdminBanks() {
         <div>
           <h1 className="text-3xl font-extrabold text-brand-green-light flex items-center gap-3">
             <Landmark size={32} />
-            {isSuperAdmin ? 'Cuentas para recibir pagos' : 'Mi cuenta para recibir rendimientos'}
+            Cuentas para recibir pagos
           </h1>
           <p className="text-text-secondary mt-2">
-            {isSuperAdmin
-              ? 'Elige en cada cuenta si la ven los clientes (pago SPEI), los inversionistas (aportaciones) o ambos.'
-              : 'Aquí recibes tu parte de los préstamos que fondeas. Los clientes nunca la ven.'}
+            Elige en cada cuenta si la ven los clientes (pago SPEI), los inversionistas (aportaciones) o ambos.
           </p>
-          {!isSuperAdmin && (
-            <p className="flex items-center gap-1.5 text-text-muted text-xs mt-2">
-              <Lock size={12} /> Solo visible para ti y el SuperAdmin
-            </p>
-          )}
         </div>
         <button
           onClick={() => setShowCreate(true)}
           className="flex items-center gap-2 bg-brand-green hover:bg-brand-green-light text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20"
         >
           <Plus size={18} />
-          {isSuperAdmin ? 'Agregar Banco' : 'Agregar cuenta'}
+          Agregar Banco
         </button>
       </div>
 
@@ -309,7 +289,7 @@ export default function AdminBanks() {
       ) : (
         <div className="space-y-8">
           <div className="space-y-3">
-            {isSuperAdmin && <h2 className="text-sm font-bold text-text-secondary uppercase tracking-wider">Mis cuentas · pagos y aportaciones</h2>}
+            <h2 className="text-sm font-bold text-text-secondary uppercase tracking-wider">Mis cuentas · pagos y aportaciones</h2>
             {ownBanks.length === 0
               ? <p className="text-text-muted text-sm">Aún no registras una cuenta propia.</p>
               : ownBanks.map(bank => renderBank(bank, false))}
@@ -347,9 +327,7 @@ export default function AdminBanks() {
                 <label className="block text-sm text-text-primary font-medium mb-1">Titular de la Cuenta</label>
                 <input value={createForm.accountHolder} onChange={e => setCreateForm(f => ({ ...f, accountHolder: e.target.value }))} className={inputCls} placeholder="Tu nombre completo" />
               </div>
-              {isSuperAdmin && (
-                <PurposeFields form={createForm} onChange={patch => setCreateForm(f => ({ ...f, ...patch }))} />
-              )}
+              <PurposeFields form={createForm} onChange={patch => setCreateForm(f => ({ ...f, ...patch }))} />
             </div>
             <div className="p-6 border-t border-surface-border flex gap-3 justify-end">
               <button onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-lg text-text-primary hover:text-white transition-colors">Cancelar</button>

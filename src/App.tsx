@@ -39,7 +39,6 @@ import Portfolio from './pages/user/portfolio/Portfolio';
 import PortfolioDetail from './pages/user/portfolio/PortfolioDetail';
 import AdminHome from './pages/admin/AdminHome';
 import AdminRequests from './pages/admin/AdminRequests';
-import AdminActiveLoans from './pages/admin/AdminActiveLoans';
 import AdminLoanDetail from './pages/admin/AdminLoanDetail';
 import AdminPayments from './pages/admin/AdminPayments';
 import AdminBanks from './pages/admin/AdminBanks';
@@ -55,12 +54,18 @@ import AdminWallets from './pages/admin/AdminWallets';
 import ModulePlaceholder from './pages/user/ModulePlaceholder';
 import CompoundInterest from './pages/user/compound-interest/CompoundInterest';
 import Budget from './pages/user/budget/Budget';
-import { isInvestorAreaRole, isSuperAdminRole } from './utils/roles';
+import { isAdminRole, isInvestorAreaRole, isSuperAdminRole } from './utils/roles';
 import { syncRoleFromServer } from './utils/userSync';
 import { getUserFlags, type UserFlags } from './config/navigation';
 
 function ModuleRoute({ flag }: { flag: keyof UserFlags }) {
   return getUserFlags()[flag] ? <Outlet /> : <Navigate to="/dashboard" replace />;
+}
+
+function AdminRoute() {
+  let role: unknown = null;
+  try { role = (JSON.parse(localStorage.getItem('user') ?? 'null') as Record<string, unknown> | null)?.role; } catch { /* sin user */ }
+  return isAdminRole(typeof role === 'string' ? role : null) ? <Outlet /> : <Navigate to="/dashboard" replace />;
 }
 
 function SuperAdminRoute() {
@@ -132,20 +137,23 @@ function App() {
           <Route element={<ModuleRoute flag="hasCryptoModule" />}>
             <Route path="/crypto" element={<Crypto />} />
           </Route>
-          <Route path="/admin/requests" element={<AdminRequests />} />
-          <Route path="/admin/active-loans" element={<AdminActiveLoans />} />
-          <Route path="/admin/loans/:id" element={<AdminLoanDetail />} />
-          <Route path="/admin/migration" element={<AdminMigration />} />
-          <Route path="/admin/payments" element={<AdminPayments />} />
-          <Route path="/admin/banks" element={<AdminBanks />} />
-          <Route path="/admin/home" element={<AdminHome />} />
-          <Route path="/admin/referrals" element={<AdminReferrals />} />
-          <Route element={<SuperAdminRoute />}>
+          <Route element={<AdminRoute />}>
+            <Route path="/admin/home" element={<AdminHome />} />
+            <Route path="/admin/requests" element={<AdminRequests />} />
+            <Route path="/admin/loans/:id" element={<AdminLoanDetail />} />
+            <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/investor-applications" element={<AdminInvestorApplications />} />
+          </Route>
+          {/* Cartera Activa se retiró: la reemplaza la cartera de inversionista */}
+          <Route path="/admin/active-loans" element={<Navigate to="/investor/wallet" replace />} />
+          <Route element={<SuperAdminRoute />}>
+            <Route path="/admin/payments" element={<AdminPayments />} />
+            <Route path="/admin/banks" element={<AdminBanks />} />
+            <Route path="/admin/migration" element={<AdminMigration />} />
             <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
             <Route path="/admin/loan-levels" element={<AdminLoanLevels />} />
             <Route path="/admin/investor-payouts" element={<AdminInvestorPayouts />} />
-            <Route path="/admin/investor-applications" element={<AdminInvestorApplications />} />
             <Route path="/admin/platform-config" element={<AdminPlatformConfig />} />
             <Route path="/admin/wallets" element={<AdminWallets />} />
           </Route>

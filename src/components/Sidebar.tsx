@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { NavLink, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { isAdminRole, isInvestorAreaRole, isSuperAdminRole } from '../utils/roles';
 import { getUserFlags, investorModules, userModules, type UserFlags } from '../config/navigation';
@@ -7,40 +7,11 @@ import { isStatusVisible, useModuleStatuses } from '../utils/moduleConfig';
 import { useWallet } from '../hooks/useWallet';
 import {
   Landmark,
-  LogOut, ShieldCheck, ClipboardList, Briefcase, DatabaseZap, ClipboardCheck,
+  ShieldCheck, ClipboardList, DatabaseZap, ClipboardCheck,
   TrendingUp, BarChart2, Users, ChevronDown, ShoppingBag,
-  Zap, Shield, Star, Crown, X, ScrollText, PanelLeftClose, PanelLeftOpen,
+  X, ScrollText, PanelLeftClose, PanelLeftOpen,
   KeyRound, SlidersHorizontal, HandCoins, Settings2, UserCheck, BadgeDollarSign, Wallet,
 } from 'lucide-react';
-
-// ─── Config de niveles (espejo exacto de levels.config.ts del backend) ────────
-
-const LEVEL_CONFIG = [
-  { level: 'NOVATO_1',    label: 'Novato I',      minPoints: 0    },
-  { level: 'NOVATO_2',    label: 'Novato II',     minPoints: 100  },
-  { level: 'NOVATO_3',    label: 'Novato III',    minPoints: 200  },
-  { level: 'CUMPLIDOR_1', label: 'Cumplidor I',   minPoints: 300  },
-  { level: 'CUMPLIDOR_2', label: 'Cumplidor II',  minPoints: 500  },
-  { level: 'CUMPLIDOR_3', label: 'Cumplidor III', minPoints: 750  },
-  { level: 'SOCIO_1',     label: 'Socio I',       minPoints: 1000 },
-  { level: 'SOCIO_2',     label: 'Socio II',      minPoints: 1500 },
-  { level: 'ELITE',       label: 'Élite',         minPoints: 9999 },
-] as const;
-
-type LevelKey = typeof LEVEL_CONFIG[number]['level'];
-
-function getLevelVisual(level: string): {
-  Icon: React.ElementType;
-  color: string;
-  bar: string;
-  glow: string;
-} {
-  if (level.startsWith('NOVATO'))     return { Icon: Zap,    color: 'text-slate-400',          bar: 'bg-slate-400',       glow: ''                          };
-  if (level.startsWith('CUMPLIDOR')) return { Icon: Shield,  color: 'text-brand-green-light',   bar: 'bg-brand-green',     glow: 'shadow-[0_0_8px_rgba(16,185,129,0.4)]'  };
-  if (level.startsWith('SOCIO'))     return { Icon: Star,    color: 'text-cyan-400',             bar: 'bg-cyan-500',        glow: 'shadow-[0_0_8px_rgba(34,211,238,0.4)]'  };
-  if (level === 'ELITE')             return { Icon: Crown,   color: 'text-amber-400',            bar: 'bg-amber-400',       glow: 'shadow-[0_0_8px_rgba(251,191,36,0.5)]'  };
-  return { Icon: Zap, color: 'text-slate-400', bar: 'bg-slate-400', glow: '' };
-}
 
 // ─── Helpers de localStorage ──────────────────────────────────────────────────
 
@@ -62,42 +33,24 @@ function getUserName(): string {
   } catch { return ''; }
 }
 
-function getUserPoints(): number {
-  try {
-    const raw = localStorage.getItem('user');
-    if (!raw) return 0;
-    const p = JSON.parse(raw) as Record<string, unknown>;
-    return typeof p.points === 'number' ? p.points : 0;
-  } catch { return 0; }
-}
-
-function getUserLevel(): LevelKey {
-  try {
-    const raw = localStorage.getItem('user');
-    if (!raw) return 'NOVATO_1';
-    const p = JSON.parse(raw) as Record<string, unknown>;
-    return (typeof p.level === 'string' ? p.level : 'NOVATO_1') as LevelKey;
-  } catch { return 'NOVATO_1'; }
-}
-
 // ─── Módulos ──────────────────────────────────────────────────────────────────
 
+// ADMIN y SUPER_ADMIN (rutas protegidas con AdminRoute en App.tsx)
 const adminModules = [
   { name: 'Panel de Control',       path: '/admin/home',         icon: BarChart2      },
   { name: 'Solicitudes Pendientes', path: '/admin/requests',     icon: ClipboardList  },
-  { name: 'Cartera Activa',         path: '/admin/active-loans', icon: Briefcase      },
-  { name: 'Validar Pagos',          path: '/admin/payments',     icon: ClipboardCheck },
-  { name: 'Bancos',                 path: '/admin/banks',        icon: Landmark       },
-  { name: 'Migrar Datos',           path: '/admin/migration',    icon: DatabaseZap    },
   { name: 'Tarjetas Referidos',     path: '/admin/referrals',    icon: TrendingUp     },
+  { name: 'Gestión de Usuarios',    path: '/admin/users',        icon: Users          },
+  { name: 'Solicitudes de Inversionistas', path: '/admin/investor-applications', icon: UserCheck },
 ];
 
 // Solo SUPER_ADMIN (rutas protegidas con SuperAdminRoute en App.tsx)
 const superAdminModules = [
-  { name: 'Gestión de Usuarios',    path: '/admin/users',        icon: Users             },
+  { name: 'Validar Pagos',          path: '/admin/payments',     icon: ClipboardCheck    },
+  { name: 'Bancos',                 path: '/admin/banks',        icon: Landmark          },
+  { name: 'Migrar Datos',           path: '/admin/migration',    icon: DatabaseZap       },
   { name: 'Bitácora de Auditoría',  path: '/admin/audit-logs',   icon: ScrollText        },
   { name: 'Edición de Préstamos',   path: '/admin/loan-levels',  icon: SlidersHorizontal },
-  { name: 'Solicitudes de Inversionistas', path: '/admin/investor-applications', icon: UserCheck },
   { name: 'Reparto a Inversionistas', path: '/admin/investor-payouts', icon: HandCoins },
   { name: 'Carteras y Saldos',      path: '/admin/wallets',      icon: Wallet            },
   { name: 'Configuración de Plataforma', path: '/admin/platform-config', icon: Settings2 },
@@ -113,93 +66,21 @@ const navCls = (collapsed: boolean) => ({ isActive }: { isActive: boolean }) =>
       : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
   }`;
 
-// ─── LevelProgress — widget de gamificación ───────────────────────────────────
+// ─── Sección del acordeón a la que pertenece una ruta ─────────────────────────
 
-function LevelProgress({ points, level }: { points: number; level: LevelKey }) {
-  const [mounted, setMounted] = useState(false);
+type SectionKey = 'user' | 'investor' | 'admin' | 'superAdmin';
 
-  useEffect(() => {
-    // Pequeño delay para que la transición CSS se anime al montar
-    const t = setTimeout(() => setMounted(true), 80);
-    return () => clearTimeout(t);
-  }, []);
+const matchesPath = (pathname: string, path: string) =>
+  pathname === path || pathname.startsWith(`${path}/`);
 
-  const currentIdx = LEVEL_CONFIG.findIndex(l => l.level === level);
-  const isElite    = level === 'ELITE';
-  const current    = LEVEL_CONFIG[Math.max(currentIdx, 0)];
-  const next       = !isElite && currentIdx < LEVEL_CONFIG.length - 1
-    ? LEVEL_CONFIG[currentIdx + 1]
-    : null;
-
-  const pct = isElite
-    ? 100
-    : next
-      ? Math.min(100, Math.max(0, Math.round(
-          ((points - current.minPoints) / (next.minPoints - current.minPoints)) * 100
-        )))
-      : 0;
-
-  const { Icon, color, bar, glow } = getLevelVisual(level);
-  const remaining = next ? next.minPoints - points : 0;
-
-  return (
-    <div className="mx-3 mb-3 bg-surface-elevated/50 border border-surface-border rounded-2xl p-4">
-
-      {/* Nivel + porcentaje */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-1.5">
-          <Icon size={13} className={color} />
-          <span className={`text-xs font-bold ${color}`}>{current.label}</span>
-        </div>
-        {isElite ? (
-          <span className={`text-[10px] font-bold ${color} bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-full`}>
-            MAX
-          </span>
-        ) : (
-          <span className="text-[10px] font-semibold text-text-muted tabular-nums">{pct}%</span>
-        )}
-      </div>
-
-      {/* Barra de progreso */}
-      <div className="h-1.5 bg-surface-800 rounded-full overflow-hidden mb-2.5">
-        <div
-          className={`h-full rounded-full transition-all duration-1000 ease-out ${bar} ${mounted && pct > 5 ? glow : ''}`}
-          style={{ width: mounted ? `${pct}%` : '0%' }}
-        />
-      </div>
-
-      {/* Puntos actuales / siguiente nivel */}
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-medium tabular-nums mono text-text-muted">
-          {points.toLocaleString('es-MX')} pts
-        </span>
-        {!isElite && next && remaining > 0 && (
-          <span className="text-[10px] text-text-muted">
-            {remaining.toLocaleString('es-MX')} para {next.label}
-          </span>
-        )}
-        {!isElite && next && remaining <= 0 && (
-          <span className={`text-[10px] font-bold ${color}`}>¡Listo para subir!</span>
-        )}
-      </div>
-
-    </div>
-  );
-}
-
-// ─── LevelBadge — versión compacta para el mini sidebar ───────────────────────
-
-function LevelBadge({ points, level }: { points: number; level: LevelKey }) {
-  const { Icon, color } = getLevelVisual(level);
-  const label = LEVEL_CONFIG.find(l => l.level === level)?.label ?? level;
-  return (
-    <div
-      className="mx-auto mb-3 w-11 h-11 flex items-center justify-center bg-surface-elevated/50 border border-surface-border rounded-xl"
-      title={`${label} · ${points.toLocaleString('es-MX')} pts`}
-    >
-      <Icon size={18} className={color} />
-    </div>
-  );
+function sectionForPath(pathname: string): SectionKey | null {
+  if (superAdminModules.some((m) => matchesPath(pathname, m.path))) return 'superAdmin';
+  if (adminModules.some((m) => matchesPath(pathname, m.path))) return 'admin';
+  // Resto de /admin (ej. /admin/loans/:id) cae en Administración
+  if (pathname.startsWith('/admin')) return 'admin';
+  if (pathname.startsWith('/investor')) return 'investor';
+  if (userModules.some((m) => matchesPath(pathname, m.path))) return 'user';
+  return null;
 }
 
 // ─── WalletMiniSummary — saldo de la cartera (perfil de inversionista) ────────
@@ -253,32 +134,36 @@ type SidebarProps = {
 };
 
 export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }: SidebarProps) {
-  const navigate = useNavigate();
   const role = getUserRole();
   const name = getUserName();
 
   const [pendingCount, setPendingCount] = useState(0);
-  const [openSections, setOpenSections] = useState({ user: true, investor: true, admin: false, superAdmin: false });
+  const { pathname } = useLocation();
+  // Acordeón exclusivo: solo una sección abierta a la vez (la de la ruta actual al navegar)
+  const [openSection, setOpenSection] = useState<SectionKey | null>(() => sectionForPath(pathname));
   const [flags, setFlags]   = useState<UserFlags>(getUserFlags);
-  const [points, setPoints] = useState(getUserPoints);
-  const [level,  setLevel]  = useState<LevelKey>(getUserLevel);
   const moduleStatuses = useModuleStatuses();
 
-  const toggleSection = (section: keyof typeof openSections) =>
-    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
+  const toggleSection = (section: SectionKey) =>
+    setOpenSection((prev) => (prev === section ? null : section));
+
+  // Al navegar se abre la sección de la nueva ruta (ajuste de estado en render, sin efecto)
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    const section = sectionForPath(pathname);
+    if (section) setOpenSection(section);
+  }
 
   useEffect(() => {
-    const refresh = () => {
-      setFlags(getUserFlags());
-      setPoints(getUserPoints());
-      setLevel(getUserLevel());
-    };
+    const refresh = () => setFlags(getUserFlags());
     window.addEventListener('user-flags-updated', refresh);
     return () => window.removeEventListener('user-flags-updated', refresh);
   }, []);
 
   useEffect(() => {
-    if (!isAdminRole(role)) return;
+    // Validar Pagos es exclusivo del SUPER_ADMIN
+    if (!isSuperAdminRole(role)) return;
     const fetchCount = async () => {
       try {
         const { data } = await axios.get<{ count: number }>(
@@ -292,12 +177,6 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
     const interval = setInterval(() => void fetchCount(), 60_000);
     return () => clearInterval(interval);
   }, [role]);
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    navigate('/login');
-  };
 
   // Clases que solo aplican en escritorio cuando está colapsado (en móvil el drawer siempre va completo)
   const hideWhenCollapsed = isCollapsed ? 'md:hidden' : '';
@@ -353,11 +232,11 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
           Mis Módulos
           <ChevronDown
             size={14}
-            className={`transition-transform duration-200 ${openSections.user ? 'rotate-180' : ''}`}
+            className={`transition-transform duration-200 ${openSection === 'user' ? 'rotate-180' : ''}`}
           />
         </button>
 
-        <div className={sectionCls(openSections.user)}>
+        <div className={sectionCls(openSection === 'user')}>
           {userModules
             .filter((m) => !m.requiredFlag || (flags[m.requiredFlag] && isStatusVisible(moduleStatuses[m.requiredFlag], isAdminRole(role))))
             .map(({ name: mName, path, icon: Icon }) => (
@@ -367,12 +246,6 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
               </NavLink>
             ))}
         </div>
-
-        {/* Tienda de Módulos */}
-        <NavLink to="/tienda" className={itemCls} onClick={onClose} title={isCollapsed ? 'Tienda de Módulos' : undefined}>
-          <ShoppingBag size={20} className="shrink-0 text-brand-violet-light" />
-          <span className={`truncate ${hideWhenCollapsed}`}>Tienda de Módulos</span>
-        </NavLink>
 
         {/* Inversionista — se habilita al aprobarse la solicitud (INVESTOR) y para ADMIN / SUPER_ADMIN */}
         {isInvestorAreaRole(role) && (
@@ -387,11 +260,11 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
               </span>
               <ChevronDown
                 size={14}
-                className={`transition-transform duration-200 ${openSections.investor ? 'rotate-180' : ''}`}
+                className={`transition-transform duration-200 ${openSection === 'investor' ? 'rotate-180' : ''}`}
               />
             </button>
 
-            <div className={sectionCls(openSections.investor)}>
+            <div className={sectionCls(openSection === 'investor')}>
               {investorModules.map(({ name: mName, path, icon: Icon }) => (
                 <NavLink key={path} to={path} className={itemCls} onClick={onClose} title={isCollapsed ? mName : undefined}>
                   <Icon size={20} className="shrink-0" />
@@ -415,21 +288,15 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
               </span>
               <ChevronDown
                 size={14}
-                className={`transition-transform duration-200 ${openSections.admin ? 'rotate-180' : ''}`}
+                className={`transition-transform duration-200 ${openSection === 'admin' ? 'rotate-180' : ''}`}
               />
             </button>
 
-            <div className={sectionCls(openSections.admin)}>
+            <div className={sectionCls(openSection === 'admin')}>
               {adminModules.map(({ name: mName, path, icon: Icon }) => (
                 <NavLink key={path} to={path} className={itemCls} onClick={onClose} title={isCollapsed ? mName : undefined}>
                   <Icon size={20} className="shrink-0" />
                   <span className={`truncate ${hideWhenCollapsed}`}>{mName}</span>
-                  {path === '/admin/payments' && pendingCount > 0 && (
-                    <span className={`ml-auto relative flex h-3 w-3 ${isCollapsed ? 'md:absolute md:top-1.5 md:right-1.5' : ''}`}>
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500" />
-                    </span>
-                  )}
                 </NavLink>
               ))}
             </div>
@@ -449,15 +316,21 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
               </span>
               <ChevronDown
                 size={14}
-                className={`transition-transform duration-200 ${openSections.superAdmin ? 'rotate-180' : ''}`}
+                className={`transition-transform duration-200 ${openSection === 'superAdmin' ? 'rotate-180' : ''}`}
               />
             </button>
 
-            <div className={sectionCls(openSections.superAdmin)}>
+            <div className={sectionCls(openSection === 'superAdmin')}>
               {superAdminModules.map(({ name: mName, path, icon: Icon }) => (
                 <NavLink key={path} to={path} className={itemCls} onClick={onClose} title={isCollapsed ? mName : undefined}>
                   <Icon size={20} className="shrink-0" />
                   <span className={`truncate ${hideWhenCollapsed}`}>{mName}</span>
+                  {path === '/admin/payments' && pendingCount > 0 && (
+                    <span className={`ml-auto relative flex h-3 w-3 ${isCollapsed ? 'md:absolute md:top-1.5 md:right-1.5' : ''}`}>
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500" />
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -466,33 +339,18 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
 
       </nav>
 
-      {/* ── Resumen de cartera (perfil de inversionista) ── */}
-      {isInvestorAreaRole(role) && <WalletMiniSummary isCollapsed={isCollapsed} onNavigate={onClose} />}
+      {/* ── Parte inferior: Tienda y cartera (anclados al fondo; el nav es flex-1) ── */}
+      <div className="shrink-0 pt-3 pb-3 border-t border-surface-border">
+        {/* Tienda de Módulos */}
+        <div className={`px-4 mb-3 ${isCollapsed ? 'md:px-3' : ''}`}>
+          <NavLink to="/tienda" className={itemCls} onClick={onClose} title={isCollapsed ? 'Tienda de Módulos' : undefined}>
+            <ShoppingBag size={20} className="shrink-0 text-brand-violet-light" />
+            <span className={`truncate ${hideWhenCollapsed}`}>Tienda de Módulos</span>
+          </NavLink>
+        </div>
 
-      {/* ── Progreso de nivel ── */}
-      {!isAdminRole(role) && (
-        <>
-          <div className={hideWhenCollapsed}>
-            <LevelProgress points={points} level={level} />
-          </div>
-          {isCollapsed && (
-            <div className="hidden md:block">
-              <LevelBadge points={points} level={level} />
-            </div>
-          )}
-        </>
-      )}
-
-      {/* ── Cerrar sesión ── */}
-      <div className={`p-4 border-t border-surface-border ${isCollapsed ? 'md:px-3' : ''}`}>
-        <button
-          onClick={handleLogout}
-          title={isCollapsed ? 'Cerrar Sesión' : undefined}
-          className={`w-full flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/30 hover:bg-red-500 hover:border-red-500 hover:text-white px-4 py-2.5 rounded-lg font-bold transition-all ${isCollapsed ? 'md:px-0' : ''}`}
-        >
-          <LogOut size={18} className="shrink-0" />
-          <span className={`whitespace-nowrap ${hideWhenCollapsed}`}>Cerrar Sesión</span>
-        </button>
+        {/* Resumen de cartera (perfil de inversionista) — último elemento */}
+        {isInvestorAreaRole(role) && <WalletMiniSummary isCollapsed={isCollapsed} onNavigate={onClose} />}
       </div>
 
     </aside>

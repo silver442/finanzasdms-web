@@ -1,10 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import LevelProgressCard from '../../../components/LevelProgressCard';
 import { toast } from 'sonner';
 import {
-  Landmark, Plus, Calculator, Ban, AlertCircle, Trophy, ChevronRight,
+  Landmark, Plus, Calculator, Ban, AlertCircle, ChevronRight,
   CheckCircle2, Clock, AlertTriangle, XCircle, Banknote,
 } from 'lucide-react';
 
@@ -33,20 +33,6 @@ interface Loan {
 
 const API = import.meta.env.VITE_API_URL;
 function authHeaders() { return { Authorization: `Bearer ${localStorage.getItem('token')}` }; }
-
-const LEVEL_LABELS: Record<string, string> = {
-  NOVATO_1: 'Novato I', NOVATO_2: 'Novato II', NOVATO_3: 'Novato III',
-  CUMPLIDOR_1: 'Cumplidor I', CUMPLIDOR_2: 'Cumplidor II', CUMPLIDOR_3: 'Cumplidor III',
-  SOCIO_1: 'Socio I', SOCIO_2: 'Socio II', ELITE: 'Élite',
-};
-
-function getLevelStyle(level: string): string {
-  if (level.startsWith('NOVATO'))    return 'bg-sky-500/10 border-sky-500/30 text-sky-400 hover:bg-sky-500/20';
-  if (level.startsWith('CUMPLIDOR')) return 'bg-brand-green/10 border-brand-green/30 text-brand-green-light hover:bg-brand-green/20';
-  if (level.startsWith('SOCIO'))     return 'bg-brand-violet/10 border-brand-violet/30 text-brand-violet hover:bg-brand-violet/20';
-  if (level === 'ELITE')             return 'bg-purple-500/10 border-purple-500/30 text-purple-400 hover:bg-purple-500/20';
-  return 'bg-surface-elevated/50 border-surface-border text-text-primary hover:bg-surface-elevated';
-}
 
 function getUserProfile() {
   try {
@@ -95,30 +81,26 @@ export default function Loans() {
   const { level, points } = useMemo(() => getUserProfile(), []);
 
   const [loans, setLoans] = useState<Loan[]>([]);
+  // Momento en que llegaron los préstamos: referencia para ocultar rechazados/cancelados de más de 24 h
+  const [loadedAt, setLoadedAt] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [slotsAvailable, setSlotsAvailable] = useState(true);
 
   const personalLimit = level.startsWith('NOVATO') ? 1 : 3;
 
-  const fetchLoans = useCallback(async () => {
-    try {
-      const { data } = await axios.get<Loan[]>(`${API}/loans/my-loans`, { headers: authHeaders() });
-      setLoans(data);
-    } catch {
-      toast.error('No se pudieron cargar los préstamos');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    axios.get<Loan[]>(`${API}/loans/my-loans`, { headers: authHeaders() })
+      .then(({ data }) => {
+        setLoans(data);
+        setLoadedAt(Date.now());
+      })
+      .catch(() => toast.error('No se pudieron cargar los préstamos'))
+      .finally(() => setIsLoading(false));
 
-  const fetchCapacity = useCallback(async () => {
-    try {
-      const { data } = await axios.get<{ available: boolean }>(`${API}/loans/capacity`, { headers: authHeaders() });
-      setSlotsAvailable(data.available);
-    } catch { /* no crítico */ }
+    axios.get<{ available: boolean }>(`${API}/loans/capacity`, { headers: authHeaders() })
+      .then(({ data }) => setSlotsAvailable(data.available))
+      .catch(() => { /* no crítico */ });
   }, []);
-
-  useEffect(() => { void fetchLoans(); void fetchCapacity(); }, [fetchLoans, fetchCapacity]);
 
   const personalLimitReached = useMemo(
     () => loans.filter(l => l.status === 'ACTIVE' || l.status === 'REQUESTED').length >= personalLimit,
@@ -128,9 +110,9 @@ export default function Loans() {
   const visibleLoans = useMemo(() =>
     loans.filter(loan => {
       if (loan.status !== 'REJECTED' && loan.status !== 'CANCELADO') return true;
-      return Date.now() - new Date(loan.updatedAt).getTime() < 24 * 60 * 60 * 1000;
+      return loadedAt - new Date(loan.updatedAt).getTime() < 24 * 60 * 60 * 1000;
     }),
-    [loans],
+    [loans, loadedAt],
   );
 
   return (
@@ -145,17 +127,8 @@ export default function Loans() {
           </h1>
           <p className="text-text-secondary mt-2">Control de amortizaciones y compras a plazos</p>
         </div>
-        <div className="flex gap-3 items-center flex-wrap w-full md:w-auto md:ml-auto">
-          <button
-            onClick={() => navigate('/profile')}
-            className={`flex items-center gap-2 border px-4 py-2.5 rounded-xl font-semibold text-sm transition-all ${getLevelStyle(level)}`}
-          >
-            <Trophy size={15} />
-            <span>{LEVEL_LABELS[level] ?? level}</span>
-            <span className="w-px h-3.5 bg-current opacity-30" />
-            <span className="text-white font-bold tabular-nums">{points}</span>
-            <span className="opacity-50 font-normal">pts</span>
-          </button>
+        <div className="flex gap-3 items-stretch flex-wrap w-full md:w-auto md:ml-auto">
+          <LevelProgressCard level={level} points={points} />
           <button
             onClick={() => navigate('/loans/simulator')}
             className="bg-surface-elevated hover:bg-surface-elevated text-text-200 px-5 py-2.5 rounded-xl font-bold transition-all border border-surface-border flex items-center gap-2"
