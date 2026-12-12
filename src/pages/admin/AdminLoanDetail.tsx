@@ -85,7 +85,7 @@ export default function AdminLoanDetail() {
     try {
       const { data } = await axios.get<ActiveLoan[]>(`${API}/loans/all`, { headers: authHeaders() });
       const found = data.find(l => l.id === id);
-      if (!found) { toast.error('Préstamo no encontrado'); navigate('/admin/active-loans'); return; }
+      if (!found) { toast.error('Préstamo no encontrado'); navigate('/admin/requests'); return; }
       setLoan(found);
     } catch {
       toast.error('No se pudo cargar el préstamo');
@@ -134,7 +134,7 @@ export default function AdminLoanDetail() {
     try {
       await axios.delete(`${API}/loans/${loan.id}`, { headers: authHeaders() });
       toast.success('Préstamo eliminado');
-      navigate('/admin/active-loans');
+      navigate('/admin/requests');
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Error al eliminar');
     } finally {
@@ -171,10 +171,10 @@ export default function AdminLoanDetail() {
 
       {/* Back */}
       <button
-        onClick={() => navigate('/admin/active-loans')}
+        onClick={() => navigate(-1)}
         className="flex items-center gap-2 text-text-secondary hover:text-white transition-colors mb-6 text-sm font-semibold"
       >
-        <ArrowLeft size={18} /> Cartera Activa
+        <ArrowLeft size={18} /> Regresar
       </button>
 
       {/* Encabezado */}

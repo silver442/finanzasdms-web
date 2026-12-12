@@ -7,7 +7,7 @@ import { isStatusVisible, useModuleStatuses } from '../utils/moduleConfig';
 import { useWallet } from '../hooks/useWallet';
 import {
   Landmark,
-  ShieldCheck, ClipboardList, Briefcase, DatabaseZap, ClipboardCheck,
+  ShieldCheck, ClipboardList, DatabaseZap, ClipboardCheck,
   TrendingUp, BarChart2, Users, ChevronDown, ShoppingBag,
   X, ScrollText, PanelLeftClose, PanelLeftOpen,
   KeyRound, SlidersHorizontal, HandCoins, Settings2, UserCheck, BadgeDollarSign, Wallet,
@@ -35,22 +35,22 @@ function getUserName(): string {
 
 // ─── Módulos ──────────────────────────────────────────────────────────────────
 
+// ADMIN y SUPER_ADMIN (rutas protegidas con AdminRoute en App.tsx)
 const adminModules = [
   { name: 'Panel de Control',       path: '/admin/home',         icon: BarChart2      },
   { name: 'Solicitudes Pendientes', path: '/admin/requests',     icon: ClipboardList  },
-  { name: 'Cartera Activa',         path: '/admin/active-loans', icon: Briefcase      },
-  { name: 'Validar Pagos',          path: '/admin/payments',     icon: ClipboardCheck },
-  { name: 'Bancos',                 path: '/admin/banks',        icon: Landmark       },
-  { name: 'Migrar Datos',           path: '/admin/migration',    icon: DatabaseZap    },
   { name: 'Tarjetas Referidos',     path: '/admin/referrals',    icon: TrendingUp     },
+  { name: 'Gestión de Usuarios',    path: '/admin/users',        icon: Users          },
+  { name: 'Solicitudes de Inversionistas', path: '/admin/investor-applications', icon: UserCheck },
 ];
 
 // Solo SUPER_ADMIN (rutas protegidas con SuperAdminRoute en App.tsx)
 const superAdminModules = [
-  { name: 'Gestión de Usuarios',    path: '/admin/users',        icon: Users             },
+  { name: 'Validar Pagos',          path: '/admin/payments',     icon: ClipboardCheck    },
+  { name: 'Bancos',                 path: '/admin/banks',        icon: Landmark          },
+  { name: 'Migrar Datos',           path: '/admin/migration',    icon: DatabaseZap       },
   { name: 'Bitácora de Auditoría',  path: '/admin/audit-logs',   icon: ScrollText        },
   { name: 'Edición de Préstamos',   path: '/admin/loan-levels',  icon: SlidersHorizontal },
-  { name: 'Solicitudes de Inversionistas', path: '/admin/investor-applications', icon: UserCheck },
   { name: 'Reparto a Inversionistas', path: '/admin/investor-payouts', icon: HandCoins },
   { name: 'Carteras y Saldos',      path: '/admin/wallets',      icon: Wallet            },
   { name: 'Configuración de Plataforma', path: '/admin/platform-config', icon: Settings2 },
@@ -75,6 +75,8 @@ const matchesPath = (pathname: string, path: string) =>
 
 function sectionForPath(pathname: string): SectionKey | null {
   if (superAdminModules.some((m) => matchesPath(pathname, m.path))) return 'superAdmin';
+  if (adminModules.some((m) => matchesPath(pathname, m.path))) return 'admin';
+  // Resto de /admin (ej. /admin/loans/:id) cae en Administración
   if (pathname.startsWith('/admin')) return 'admin';
   if (pathname.startsWith('/investor')) return 'investor';
   if (userModules.some((m) => matchesPath(pathname, m.path))) return 'user';
@@ -160,7 +162,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
   }, []);
 
   useEffect(() => {
-    if (!isAdminRole(role)) return;
+    // Validar Pagos es exclusivo del SUPER_ADMIN
+    if (!isSuperAdminRole(role)) return;
     const fetchCount = async () => {
       try {
         const { data } = await axios.get<{ count: number }>(
@@ -294,12 +297,6 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
                 <NavLink key={path} to={path} className={itemCls} onClick={onClose} title={isCollapsed ? mName : undefined}>
                   <Icon size={20} className="shrink-0" />
                   <span className={`truncate ${hideWhenCollapsed}`}>{mName}</span>
-                  {path === '/admin/payments' && pendingCount > 0 && (
-                    <span className={`ml-auto relative flex h-3 w-3 ${isCollapsed ? 'md:absolute md:top-1.5 md:right-1.5' : ''}`}>
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500" />
-                    </span>
-                  )}
                 </NavLink>
               ))}
             </div>
@@ -328,6 +325,12 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
                 <NavLink key={path} to={path} className={itemCls} onClick={onClose} title={isCollapsed ? mName : undefined}>
                   <Icon size={20} className="shrink-0" />
                   <span className={`truncate ${hideWhenCollapsed}`}>{mName}</span>
+                  {path === '/admin/payments' && pendingCount > 0 && (
+                    <span className={`ml-auto relative flex h-3 w-3 ${isCollapsed ? 'md:absolute md:top-1.5 md:right-1.5' : ''}`}>
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500" />
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>

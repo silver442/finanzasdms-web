@@ -470,9 +470,6 @@ export default function AdminRequests() {
                 {/* KYC body */}
                 <div className="p-5 grid grid-cols-1 gap-4 flex-1">
 
-                  {/* Fondeo colectivo */}
-                  {renderFunding(loan)}
-
                   {/* Usuario */}
                   <div className="flex items-start gap-3">
                     <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
@@ -485,28 +482,29 @@ export default function AdminRequests() {
                     </div>
                   </div>
 
-                  {/* Contacto */}
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
-                      <Phone size={16} className="text-text-primary" />
+                  {/* Contacto y ubicación */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
+                        <Phone size={16} className="text-text-primary" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">Teléfono</p>
+                        <p className="text-white">{loan.user.phone ?? '—'}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">Teléfono</p>
-                      <p className="text-white">{loan.user.phone ?? '—'}</p>
-                    </div>
-                  </div>
 
-                  {/* Ubicación */}
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
-                      <MapPin size={16} className="text-text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">Ubicación · Vivienda</p>
-                      <p className="text-white">
-                        {loan.user.state ?? '—'}, {loan.user.country ?? '—'}
-                      </p>
-                      <p className="text-text-secondary text-sm">{loan.user.housingStatus ?? '—'}</p>
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
+                        <MapPin size={16} className="text-text-primary" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">Ubicación · Vivienda</p>
+                        <p className="text-white">
+                          {loan.user.state ?? '—'}, {loan.user.country ?? '—'}
+                        </p>
+                        <p className="text-text-secondary text-sm">{loan.user.housingStatus ?? '—'}</p>
+                      </div>
                     </div>
                   </div>
 
@@ -613,8 +611,9 @@ export default function AdminRequests() {
       {/* ── Modal: Confirmar Aprobación ── */}
       {approveTarget && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-surface-card border border-surface-border rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="flex justify-between items-center p-6 border-b border-surface-border">
+          {/* Título y footer fijos; solo el cuerpo hace scroll */}
+          <div className="bg-surface-card border border-surface-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+            <div className="shrink-0 flex justify-between items-center px-6 py-4 border-b border-surface-border">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <CheckCircle2 size={20} className="text-brand-green-light" />
                 Confirmar Aprobación
@@ -624,31 +623,27 @@ export default function AdminRequests() {
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
-              <div className="bg-surface-base rounded-xl p-4 space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-text-secondary">Usuario</span>
-                  <span className="text-white font-semibold">{approveTarget.user.name ?? approveTarget.user.email}</span>
+            <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+              {/* Resumen compacto: Usuario · Concepto · CLABE */}
+              <div className="bg-surface-base rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                <div className="min-w-0">
+                  <p className="text-text-muted text-xs">Usuario</p>
+                  <p className="text-white font-semibold truncate">{approveTarget.user.name ?? approveTarget.user.email}</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-text-secondary">Concepto</span>
-                  <span className="text-white">{approveTarget.concept}</span>
+                <div className="min-w-0">
+                  <p className="text-text-muted text-xs">Concepto</p>
+                  <p className="text-white truncate">{approveTarget.concept}</p>
                 </div>
                 {approveTarget.disbursementAccount && (
-                  <>
-                    <div className="flex justify-between">
-                      <span className="text-text-secondary">CLABE</span>
-                      <span className="text-white font-mono text-xs">{approveTarget.disbursementAccount}</span>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-text-muted text-xs">CLABE</p>
+                    <p className="text-white font-mono text-xs truncate">{approveTarget.disbursementAccount}</p>
                     {CLABE_BANK_CODES[approveTarget.disbursementAccount.slice(0, 3)] && (
-                      <div className="flex justify-between">
-                        <span className="text-text-secondary">Banco</span>
-                        <span className="text-brand-green-light font-semibold">
-                          {CLABE_BANK_CODES[approveTarget.disbursementAccount.slice(0, 3)]}
-                        </span>
-                      </div>
+                      <p className="text-brand-green-light text-xs font-semibold">
+                        {CLABE_BANK_CODES[approveTarget.disbursementAccount.slice(0, 3)]}
+                      </p>
                     )}
-                  </>
+                  </div>
                 )}
               </div>
 
@@ -666,84 +661,88 @@ export default function AdminRequests() {
                 </div>
               )}
 
-              {/* Capital */}
-              <div>
-                <label className="block text-sm text-text-primary font-medium mb-1">Capital ($)</label>
-                <input
-                  type="number"
-                  value={approveForm.amount}
-                  onChange={e => setApproveForm(f => ({ ...f, amount: e.target.value }))}
-                  className={`${inputCls} disabled:opacity-60 disabled:cursor-not-allowed`}
-                  min="0"
-                  step="0.01"
-                  disabled={!approveCategory.canEdit}
-                />
-                {approveValidation.amountError
-                  ? <p className="text-red-400 text-xs mt-1">{approveValidation.amountError}</p>
-                  : <p className="text-xs text-text-muted mt-1">
-                      Monto original solicitado: <span className="text-brand-green-light">{fmt(approveTarget.amount)}</span>
-                    </p>
-                }
+              {/* Condiciones: Capital · Tasa · Plazo */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm text-text-primary font-medium mb-1">Capital ($)</label>
+                  <input
+                    type="number"
+                    value={approveForm.amount}
+                    onChange={e => setApproveForm(f => ({ ...f, amount: e.target.value }))}
+                    className={`${inputCls} disabled:opacity-60 disabled:cursor-not-allowed`}
+                    min="0"
+                    step="0.01"
+                    disabled={!approveCategory.canEdit}
+                  />
+                  {approveValidation.amountError
+                    ? <p className="text-red-400 text-xs mt-1">{approveValidation.amountError}</p>
+                    : <p className="text-xs text-text-muted mt-1">
+                        Original: <span className="text-brand-green-light">{fmt(approveTarget.amount)}</span>
+                      </p>
+                  }
+                </div>
+
+                <div>
+                  <label className="block text-sm text-text-primary font-medium mb-1">Tasa de Interés (%)</label>
+                  <input
+                    type="number"
+                    value={approveForm.interestRate}
+                    onChange={e => setApproveForm(f => ({ ...f, interestRate: e.target.value }))}
+                    className={`${inputCls} disabled:opacity-60 disabled:cursor-not-allowed`}
+                    min="0"
+                    step="0.5"
+                    disabled={!approveCategory.canEdit}
+                  />
+                  {approveValidation.rateError
+                    ? <p className="text-red-400 text-xs mt-1">{approveValidation.rateError}</p>
+                    : <p className="text-xs text-text-muted mt-1">
+                        Personalizada: <span className="text-brand-green-light">{pct(approveTarget.user.currentRate)}</span>
+                      </p>
+                  }
+                </div>
+
+                {/* Plazo (siempre bloqueado) */}
+                <div>
+                  <label className="flex items-center gap-1.5 text-sm text-text-primary font-medium mb-1">
+                    Plazo <Lock size={12} className="text-text-muted" />
+                  </label>
+                  <input
+                    type="text"
+                    value={`${approveTarget.termQuantity} ${approveTarget.termUnit === 'SEMANAS' ? 'semanas' : 'meses'}`}
+                    className={`${inputCls} opacity-60 cursor-not-allowed`}
+                    readOnly
+                  />
+                  <p className="text-xs text-text-muted mt-1">No puede modificarse.</p>
+                </div>
               </div>
 
-              {/* Tasa de interés */}
-              <div>
-                <label className="block text-sm text-text-primary font-medium mb-1">Tasa de Interés a Aplicar (%)</label>
-                <input
-                  type="number"
-                  value={approveForm.interestRate}
-                  onChange={e => setApproveForm(f => ({ ...f, interestRate: e.target.value }))}
-                  className={`${inputCls} disabled:opacity-60 disabled:cursor-not-allowed`}
-                  min="0"
-                  step="0.5"
-                  disabled={!approveCategory.canEdit}
-                />
-                {approveValidation.rateError
-                  ? <p className="text-red-400 text-xs mt-1">{approveValidation.rateError}</p>
-                  : <p className="text-xs text-text-muted mt-1">
-                      Tasa personalizada del usuario: <span className="text-brand-green-light">{pct(approveTarget.user.currentRate)}</span>
-                    </p>
-                }
+              {/* Imagen · Resumen */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <LoanImageInput file={approveImage} onChange={setApproveImage} disabled={isApproving} />
+
+                {(() => {
+                  const amt = approveForm.amount !== '' ? parseFloat(approveForm.amount) : Number(approveTarget.amount);
+                  const rate = parseFloat(approveForm.interestRate);
+                  if (isNaN(rate) || rate < 0 || isNaN(amt)) return null;
+                  const total = amt * (1 + rate / 100);
+                  return (
+                    <div className="bg-brand-green/10 border border-brand-green/20 rounded-xl p-4 text-sm space-y-1">
+                      <p className="text-text-secondary">Resumen del préstamo aprobado</p>
+                      <p className="text-white flex justify-between gap-2">
+                        Total a pagar <strong className="text-brand-green-light">{fmt(total)}</strong>
+                      </p>
+                      <p className="text-white flex justify-between gap-2">
+                        Cuota estimada <strong className="text-brand-green-light">
+                          {fmt(approveTarget.termQuantity > 0 ? total / approveTarget.termQuantity : 0)}
+                        </strong>
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
-
-              {/* Plazo (siempre bloqueado) */}
-              <div>
-                <label className="flex items-center gap-1.5 text-sm text-text-primary font-medium mb-1">
-                  Plazo <Lock size={12} className="text-text-muted" />
-                </label>
-                <input
-                  type="text"
-                  value={`${approveTarget.termQuantity} ${approveTarget.termUnit === 'SEMANAS' ? 'semanas' : 'meses'}`}
-                  className={`${inputCls} opacity-60 cursor-not-allowed`}
-                  readOnly
-                />
-                <p className="text-xs text-text-muted mt-1">El plazo no puede modificarse.</p>
-              </div>
-
-              <LoanImageInput file={approveImage} onChange={setApproveImage} disabled={isApproving} />
-
-              {(() => {
-                const amt = approveForm.amount !== '' ? parseFloat(approveForm.amount) : Number(approveTarget.amount);
-                const rate = parseFloat(approveForm.interestRate);
-                if (isNaN(rate) || rate < 0 || isNaN(amt)) return null;
-                const total = amt * (1 + rate / 100);
-                return (
-                  <div className="bg-brand-green/10 border border-brand-green/20 rounded-xl p-3 text-sm">
-                    <p className="text-text-secondary mb-1">Resumen del préstamo aprobado:</p>
-                    <p className="text-white">
-                      Total a pagar: <strong className="text-brand-green-light">{fmt(total)}</strong>
-                    </p>
-                    <p className="text-white">
-                      Cuota estimada: <strong className="text-brand-green-light">
-                        {fmt(approveTarget.termQuantity > 0 ? total / approveTarget.termQuantity : 0)}
-                      </strong>
-                    </p>
-                  </div>
-                );
-              })()}
             </div>
 
-            <div className="p-6 border-t border-surface-border flex gap-3 justify-end">
+            <div className="shrink-0 px-6 py-4 border-t border-surface-border flex gap-3 justify-end">
               <button onClick={() => setApproveTarget(null)} className="px-4 py-2 rounded-lg text-text-primary hover:text-white transition-colors">
                 Cancelar
               </button>
