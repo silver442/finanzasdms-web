@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { PhoneCall, AlertTriangle, Menu, LogOut } from 'lucide-react';
 import Sidebar from './Sidebar';
@@ -85,6 +85,28 @@ function BlockedScreen() {
   );
 }
 
+// Botón discreto de la barra superior; en pantallas estrechas solo muestra el ícono
+function LogoutButton() {
+  const navigate = useNavigate();
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate('/login');
+  };
+
+  return (
+    <button
+      onClick={handleLogout}
+      title="Cerrar sesión"
+      aria-label="Cerrar sesión"
+      className="inline-flex items-center gap-2 h-9 px-2.5 lg:px-3 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-sm font-medium hover:bg-brand-green/10 hover:border-brand-green/40 hover:text-brand-green-light transition-colors duration-200"
+    >
+      <LogOut size={16} className="shrink-0" />
+      <span className="hidden lg:inline whitespace-nowrap">Cerrar sesión</span>
+    </button>
+  );
+}
+
 const SIDEBAR_COLLAPSED_KEY = 'sidebarCollapsed';
 
 function getStoredCollapsed(): boolean {
@@ -152,14 +174,16 @@ export default function ProtectedRoute() {
             <Menu size={22} />
           </button>
           <img src="/brand/cashi-logo.png" alt="Cashi" className="h-9 w-auto" />
-          <div className="ml-auto -mr-2">
+          <div className="ml-auto flex items-center gap-2">
             <NotificationBell />
+            <LogoutButton />
           </div>
         </header>
 
-        {/* Barra superior — escritorio: campana de notificaciones a la derecha */}
-        <div className="hidden md:flex items-center justify-end px-6 pt-3 shrink-0">
+        {/* Barra superior — escritorio: notificaciones y cerrar sesión a la derecha */}
+        <div className="hidden md:flex items-center justify-end gap-2 px-6 pt-3 shrink-0">
           <NotificationBell />
+          <LogoutButton />
         </div>
 
         <DomainMigrationBanner className="shrink-0 mx-4 mt-3 md:mx-6 md:mt-4" />
