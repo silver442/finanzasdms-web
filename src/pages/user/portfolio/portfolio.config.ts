@@ -12,6 +12,7 @@ export interface PortfolioItem {
   realValue: number;
   color: string;
   tag: string | null;
+  institution: string | null;
 }
 
 export interface AccountSnapshot {
@@ -56,6 +57,15 @@ export const TYPE_LABEL: Record<AccountType, string> = {
   CRYPTO: 'Cripto',
 };
 
+// Color fijo por tipo en las gráficas (validado para daltonismo sobre surface-card; el orden de la dona es ACCOUNT_TYPES)
+export const TYPE_CHART_COLOR: Record<AccountType, string> = {
+  CASH: '#199E70',
+  EMERGENCY_FUND: '#3987E5',
+  FIXED_INCOME: '#D95926',
+  VARIABLE_INCOME: '#9085E9',
+  CRYPTO: '#C98500',
+};
+
 export const OTHER_CATEGORY = 'Otro...';
 
 export const CATEGORIES_BY_TYPE: Record<AccountType, string[]> = {
@@ -70,19 +80,21 @@ export const CATEGORIES_BY_TYPE: Record<AccountType, string[]> = {
 export const isCashType = (type: AccountType) => type === 'CASH';
 
 export type PortfolioTab =
-  | 'resumen' | 'corriente' | 'emergencia' | 'fija' | 'variable' | 'cripto' | 'historial' | 'monitor';
+  | 'resumen' | 'corriente' | 'emergencia' | 'fija' | 'variable' | 'cripto';
+
+// Resumen es la pestaña por defecto aunque se pinte después de los tipos; el Historial Mensual vive en /portfolio/history
+export const DEFAULT_TAB: PortfolioTab = 'resumen';
 
 export const PORTFOLIO_TABS: { key: PortfolioTab; label: string; type?: AccountType }[] = [
-  { key: 'resumen', label: 'Resumen' },
   { key: 'corriente', label: 'Cuenta Corriente', type: 'CASH' },
   { key: 'emergencia', label: 'Fondo de Emergencia', type: 'EMERGENCY_FUND' },
   { key: 'fija', label: 'Renta Fija', type: 'FIXED_INCOME' },
   { key: 'variable', label: 'Renta Variable', type: 'VARIABLE_INCOME' },
   { key: 'cripto', label: 'Cripto', type: 'CRYPTO' },
-  { key: 'historial', label: 'Historial Mensual' },
-  { key: 'monitor', label: 'Monitor de Comisiones' },
+  { key: 'resumen', label: 'Resumen' },
 ];
 
+export const SHORT_MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -124,4 +136,42 @@ export function txDayKey(iso: string): string {
   const d = new Date(iso);
   const isBareDate = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0;
   return isBareDate ? iso.slice(0, 10) : toMxIsoDate(d);
+}
+
+// Estado del periodo de corte de una cuenta (GET /financial-accounts/monitoring/status)
+export interface AccountMonitorStatus {
+  id: string;
+  name: string;
+  type: AccountType;
+  periodStartDay: number;
+  periodStart: string;
+  periodEnd: string;
+  daysElapsed: number;
+  daysRemaining: number;
+  totalDays: number;
+  currentBalance: number;
+  currentAverageBalance: number;
+  minAverageBalance: number;
+  currentSpend: number;
+  minMonthlySpend: number;
+  requiredDailyBalance: number | null;
+  dailyBalances: {
+    date: string;
+    closingBalance: number;
+    transactions: { id: string; amount: number; type: string; description: string }[];
+  }[];
+}
+
+/**
+ * Reglas de comisión de una cuenta corriente: null si no tiene ninguna configurada,
+ * 'met' si ya cumple todas las metas del periodo y 'pending' si le falta alguna.
+ */
+export function commissionState(status: AccountMonitorStatus | undefined): 'met' | 'pending' | null {
+  if (!status || status.type !== 'CASH') return null;
+  const hasAvg = status.minAverageBalance > 0;
+  const hasSpend = status.minMonthlySpend > 0;
+  if (!hasAvg && !hasSpend) return null;
+  const avgOk = !hasAvg || status.currentAverageBalance >= status.minAverageBalance;
+  const spendOk = !hasSpend || status.currentSpend >= status.minMonthlySpend;
+  return avgOk && spendOk ? 'met' : 'pending';
 }

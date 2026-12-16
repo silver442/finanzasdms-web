@@ -2,7 +2,8 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ListOrdered, ShieldCheck } from 'lucide-react';
+import CommissionRulesTab from './components/CommissionRulesTab';
 import { todayMx } from '../../../utils/dates';
 import { MONTHS, TYPE_LABEL, apiErrorMessage, isCashType, txDayKey, type PortfolioItem } from './portfolio.config';
 
@@ -36,6 +37,14 @@ const MOV_TYPE_MAP: Record<string, 'DEPOSIT' | 'WITHDRAW' | 'EXPENSE'> = {
 };
 
 type HistoryView = 'individual' | 'week' | 'month';
+
+// Pestañas del detalle; solo las cuentas corrientes tienen "Reglas y Comisiones"
+type DetailTab = 'movimientos' | 'reglas';
+
+const DETAIL_TABS: { key: DetailTab; label: string; icon: typeof ListOrdered }[] = [
+  { key: 'movimientos', label: 'Movimientos', icon: ListOrdered },
+  { key: 'reglas', label: 'Reglas y Comisiones', icon: ShieldCheck },
+];
 
 const HISTORY_VIEWS: { key: HistoryView; label: string }[] = [
   { key: 'individual', label: 'Individual' },
@@ -142,6 +151,7 @@ export default function PortfolioDetail() {
   const [form, setForm] = useState({ date: todayMx(), type: 'Depósito', amount: '' });
   const [historyView, setHistoryView] = useState<HistoryView>('individual');
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<DetailTab>('movimientos');
 
   const fetchAll = useCallback(async () => {
     if (!id) return;
@@ -340,6 +350,26 @@ export default function PortfolioDetail() {
         </div>
       </div>
 
+      {isCash && (
+        <div className="flex gap-1 bg-surface-card/60 border border-white/5 rounded-xl p-1 w-fit mb-6">
+          {DETAIL_TABS.map(({ key, label, icon: Icon }) => (
+            <button key={key} type="button" onClick={() => setDetailTab(key)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                detailTab === key
+                  ? 'bg-brand-green/10 text-brand-green-light border border-brand-green/20'
+                  : 'text-text-secondary hover:text-white border border-transparent'
+              }`}>
+              <Icon size={15} />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isCash && detailTab === 'reglas' ? (
+        <CommissionRulesTab accountId={account.id} />
+      ) : (
+      <>
       {/* DOS COLUMNAS — Movimiento + Historial */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         {/* COLUMNA IZQ — Formulario inline */}
@@ -527,6 +557,8 @@ export default function PortfolioDetail() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

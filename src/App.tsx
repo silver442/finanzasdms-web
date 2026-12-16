@@ -36,6 +36,7 @@ import LoanSimulator from './pages/user/loans/LoanSimulator';
 import LoanRequest from './pages/user/loans/LoanRequest';
 import Portfolio from './pages/user/portfolio/Portfolio';
 import PortfolioDetail from './pages/user/portfolio/PortfolioDetail';
+import PortfolioHistory from './pages/user/portfolio/PortfolioHistory';
 import AdminHome from './pages/admin/AdminHome';
 import AdminRequests from './pages/admin/AdminRequests';
 import AdminLoanDetail from './pages/admin/AdminLoanDetail';
@@ -132,6 +133,7 @@ function App() {
             <Route path="/loans/:id" element={<LoanDetail />} />
           </Route>
           <Route path="/portfolio" element={<Portfolio />} />
+          <Route path="/portfolio/history" element={<PortfolioHistory />} />
           <Route path="/portfolio/:id" element={<PortfolioDetail />} />
 
           <Route element={<ModuleRoute flag="hasCryptoModule" />}>
@@ -191,7 +193,7 @@ function App() {
           <Route element={<ModuleRoute flag="hasFinanceAcademyModule" />}>
             <Route path="/academy" element={<ModulePlaceholder title="Academia de Finanzas" />} />
           </Route>
-          <Route path="/monitor-cuentas" element={<Navigate to="/portfolio?tab=monitor" replace />} />
+          <Route path="/monitor-cuentas" element={<Navigate to="/portfolio?tab=corriente" replace />} />
           <Route path="/tienda" element={<ModuleStore />} />
         </Route>
         

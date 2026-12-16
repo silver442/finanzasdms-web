@@ -3,6 +3,8 @@ import type React from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
 import SideDrawer from './SideDrawer';
+import InstitutionMark from './InstitutionMark';
+import { INSTITUTION_GROUPS, OTHER_INSTITUTION, detectInstitution, findInstitution } from '../institutions';
 import {
   ACCOUNT_TYPES, API, apiErrorMessage, CATEGORIES_BY_TYPE, OTHER_CATEGORY, TYPE_LABEL, authHeaders, badgeStyle, isCashType,
   type AccountType, type PortfolioItem,
@@ -23,9 +25,23 @@ const firstCategory = (type: AccountType) => {
   return first === OTHER_CATEGORY ? '' : first;
 };
 
+// Institución guardada → opción del catálogo u "Otra..."; sin guardar (cuentas antiguas) se intenta detectar por el nombre
+function initialInstitution(account: PortfolioItem) {
+  if (account.institution) {
+    const known = findInstitution(account.institution);
+    return known
+      ? { institution: known.name, customInstitution: '' }
+      : { institution: OTHER_INSTITUTION, customInstitution: account.institution };
+  }
+  return { institution: detectInstitution(account.name)?.name ?? '', customInstitution: '' };
+}
+
 function initialForm(account: PortfolioItem | null) {
   if (!account) {
-    return { type: 'FIXED_INCOME' as AccountType, category: firstCategory('FIXED_INCOME'), customCategory: '', name: '', tag: '', color: '#10B981', deposited: '', realValue: '' };
+    return {
+      type: 'FIXED_INCOME' as AccountType, category: firstCategory('FIXED_INCOME'), customCategory: '',
+      institution: '', customInstitution: '', name: '', tag: '', color: '#10B981', deposited: '', realValue: '',
+    };
   }
   // Categoría fuera del catálogo del tipo → se edita como "Otro..."
   const known = CATEGORIES_BY_TYPE[account.type]?.includes(account.category);
@@ -33,6 +49,7 @@ function initialForm(account: PortfolioItem | null) {
     type: account.type,
     category: known ? account.category : OTHER_CATEGORY,
     customCategory: known ? '' : account.category,
+    ...initialInstitution(account),
     name: account.name,
     tag: account.tag ?? '',
     color: account.color ?? '#10B981',
@@ -49,15 +66,20 @@ export default function AccountDrawer({ account, existingTags, onSaved, onClose 
 
   const set = (patch: Partial<typeof form>) => setForm((p) => ({ ...p, ...patch }));
   const isCustomCategory = form.category === OTHER_CATEGORY;
+  const isCustomInstitution = form.institution === OTHER_INSTITUTION;
+  const institution = isCustomInstitution ? form.customInstitution.trim() : form.institution;
   const isCash = isCashType(form.type);
 
   const handleSubmit = async (e: React.FormEvent, close: () => void) => {
     e.preventDefault();
     const category = isCustomCategory ? form.customCategory.trim() : form.category;
     if (!category) { toast.error('Indica la categoría'); return; }
+    if (!institution) { toast.error('Indica la institución'); return; }
 
     const payload: Record<string, unknown> = {
-      name: form.name.trim(),
+      // Sin alias, la cuenta se llama como la institución
+      name: form.name.trim() || institution,
+      institution,
       category,
       type: form.type,
       color: form.color,
@@ -132,8 +154,31 @@ export default function AccountDrawer({ account, existingTags, onSaved, onClose 
           </div>
 
           <div>
-            <label className={labelCls}>Nombre</label>
-            <input type="text" placeholder="Ej. BBVA Débito" required value={form.name}
+            <label className={labelCls}>Institución</label>
+            <div className="flex items-center gap-2">
+              {institution && <InstitutionMark name={institution} size={36} />}
+              <select value={form.institution} required
+                onChange={(e) => set({ institution: e.target.value, customInstitution: '' })} className={inputCls}>
+                <option value="" disabled>Selecciona…</option>
+                {INSTITUTION_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.items.map((i) => <option key={i.name} value={i.name}>{i.name}</option>)}
+                  </optgroup>
+                ))}
+                <option value={OTHER_INSTITUTION}>Otra...</option>
+              </select>
+            </div>
+            {isCustomInstitution && (
+              <input type="text" placeholder="Escribe la institución..." required maxLength={60}
+                value={form.customInstitution}
+                onChange={(e) => set({ customInstitution: e.target.value })}
+                className={`${inputCls} mt-2 border-brand-green/50`} />
+            )}
+          </div>
+
+          <div>
+            <label className={labelCls}>Nombre / alias <span className="text-text-muted font-normal">(opcional)</span></label>
+            <input type="text" placeholder={institution ? `Ej. ${institution} Débito` : 'Ej. Débito nómina'} value={form.name}
               onChange={(e) => set({ name: e.target.value })} className={inputCls} />
           </div>
 

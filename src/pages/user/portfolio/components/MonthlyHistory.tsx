@@ -18,7 +18,7 @@ export default function MonthlyHistory({ snapshots }: MonthlyHistoryProps) {
         <History size={28} className="text-text-muted mx-auto mb-3" />
         <p className="text-text-secondary text-sm">Aún no tienes cierres mensuales.</p>
         <p className="text-text-muted text-xs mt-1">
-          Usa “Guardar cierre de mes” al final de cada mes; si lo olvidas, se guarda uno automático el día 1.
+          Usa “Guardar mes” al final de cada mes; si lo olvidas, se guarda uno automático el día 1.
         </p>
       </div>
     );
