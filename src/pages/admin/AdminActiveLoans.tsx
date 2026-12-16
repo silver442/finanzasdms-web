@@ -137,7 +137,7 @@ export default function AdminActiveLoans() {
   return (
     <div className="p-4 sm:p-8 text-white font-sans max-w-7xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-sky-400 flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <Briefcase size={32} />
           Cartera Activa
         </h1>

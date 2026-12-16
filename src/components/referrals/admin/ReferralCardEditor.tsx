@@ -195,7 +195,7 @@ export default function ReferralCardEditor({ card, templates, defaultTemplateId,
       <div className="bg-surface-card/60 backdrop-blur-md border border-white/5 rounded-2xl shadow-card">
         <div className="flex justify-between items-center gap-3 px-6 py-4 border-b border-white/5">
           <div>
-            <h1 className="text-2xl font-extrabold text-text-primary">{card ? `Editar ${card.brand}` : 'Nueva tarjeta de referido'}</h1>
+            <h1 className="text-2xl font-extrabold text-white">{card ? `Editar ${card.brand}` : 'Nueva tarjeta de referido'}</h1>
             <p className="text-sm text-text-secondary">Captura la información variable; la plantilla define qué secciones se muestran.</p>
           </div>
           <div className="flex items-center gap-3">

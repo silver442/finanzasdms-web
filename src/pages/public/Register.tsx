@@ -47,9 +47,10 @@ export default function Register() {
       });
 
       setRegistered(true);
-    } catch (error: any) {
+    } catch (error) {
       turnstile.reset();
-      const message = error.response?.data?.message || 'Error al crear la cuenta. Intenta de nuevo.';
+      const apiMessage = axios.isAxiosError<{ message?: string | string[] }>(error) ? error.response?.data?.message : undefined;
+      const message = apiMessage || 'Error al crear la cuenta. Intenta de nuevo.';
       toast.error(Array.isArray(message) ? message[0] : message);
     } finally {
       setIsLoading(false);
@@ -66,7 +67,7 @@ export default function Register() {
             </div>
           </div>
 
-          <h1 className="text-2xl font-bold text-text-primary mb-3">¡Cuenta creada con éxito!</h1>
+          <h1 className="text-2xl font-bold text-white mb-3">¡Cuenta creada con éxito!</h1>
 
           <p className="text-text-secondary leading-relaxed mb-6">
             Te hemos enviado un enlace de verificación a tu correo electrónico. Por favor, verifica tu cuenta para continuar.

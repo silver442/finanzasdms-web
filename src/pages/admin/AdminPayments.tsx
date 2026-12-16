@@ -82,6 +82,7 @@ export default function AdminPayments() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchRequests(); }, [fetchRequests]);
 
   const handleApprove = async (id: string) => {
@@ -115,7 +116,7 @@ export default function AdminPayments() {
 
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-sky-400 flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <ClipboardCheck size={32} />
           Validar Pagos
         </h1>

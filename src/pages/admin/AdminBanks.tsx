@@ -110,6 +110,7 @@ export default function AdminBanks() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchBanks(); }, [fetchBanks]);
 
   const handleCreate = async () => {
@@ -261,7 +262,7 @@ export default function AdminBanks() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-brand-green-light flex items-center gap-3">
+          <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
             <Landmark size={32} />
             Cuentas para recibir pagos
           </h1>

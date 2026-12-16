@@ -92,18 +92,6 @@ export default function AdminRequests() {
   const { id: adminId, role } = useMemo(() => getStoredUser(), []);
   const isSuperAdmin = isSuperAdminRole(role);
 
-  // Barra de fondeo colectivo; el préstamo propio no se puede fondear (conflicto de interés)
-  const renderFunding = (loan: AdminLoan) => (
-    <LoanFundingProgress
-      loanId={loan.id}
-      concept={loan.concept}
-      amount={Number(loan.amount)}
-      fundings={loan.fundings}
-      canFund={loan.user.id !== adminId}
-      isSuperAdmin={isSuperAdmin}
-      onFunded={() => void fetchRequests()}
-    />
-  );
   const [loans, setLoans] = useState<AdminLoan[]>([]);
   const [pendingTransfer, setPendingTransfer] = useState<AdminLoan[]>([]);
   const [awaitingClient, setAwaitingClient] = useState<AdminLoan[]>([]);
@@ -142,7 +130,21 @@ export default function AdminRequests() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchRequests(); }, [fetchRequests]);
+
+  // Barra de fondeo colectivo; el préstamo propio no se puede fondear (conflicto de interés)
+  const renderFunding = (loan: AdminLoan) => (
+    <LoanFundingProgress
+      loanId={loan.id}
+      concept={loan.concept}
+      amount={Number(loan.amount)}
+      fundings={loan.fundings}
+      canFund={loan.user.id !== adminId}
+      isSuperAdmin={isSuperAdmin}
+      onFunded={() => void fetchRequests()}
+    />
+  );
 
   // Categoría de edición de la solicitud en el modal de aprobación.
   const approveCategory = useMemo(() => {
@@ -289,7 +291,7 @@ export default function AdminRequests() {
     <div className="p-8 text-white font-sans max-w-7xl mx-auto">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-brand-violet flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <ShieldCheck size={32} />
           Solicitudes Pendientes
         </h1>

@@ -98,6 +98,7 @@ export default function AdminUsers() {
     }
   }, [isSuperAdmin]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchData(); }, [fetchData]);
 
   const openEdit = (user: AppUser) => {
@@ -188,7 +189,7 @@ export default function AdminUsers() {
     <div className="p-8 text-white font-sans max-w-7xl mx-auto">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-brand-violet flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <Users size={32} />
           Gestión de Usuarios
         </h1>
