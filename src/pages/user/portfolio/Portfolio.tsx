@@ -10,6 +10,7 @@ import AccountsTable from './components/AccountsTable';
 import AccountDrawer from './components/AccountDrawer';
 import MonthlyCloseDrawer from './components/MonthlyCloseDrawer';
 import DistributionChart from './components/DistributionChart';
+import ResetModuleModal, { ResetModuleButton } from '../../../components/ResetModuleModal';
 import { institutionOf } from './institutions';
 import { API, DEFAULT_TAB, PORTFOLIO_TABS, authHeaders, type PortfolioItem, type PortfolioTab } from './portfolio.config';
 
@@ -33,6 +34,8 @@ export default function Portfolio() {
   // Drawer de cuenta: undefined = cerrado, null = crear, cuenta = editar
   const [drawerAccount, setDrawerAccount] = useState<PortfolioItem | null | undefined>(undefined);
   const [isCloseOpen, setIsCloseOpen] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
   const tags = useMemo(() => sortEs(items.map((i) => i.tag).filter((t): t is string => !!t)), [items]);
   const hasUntagged = items.some((i) => !i.tag);
@@ -66,6 +69,22 @@ export default function Portfolio() {
       toast.success('Cuenta eliminada');
     } catch {
       toast.error('Error al eliminar la cuenta');
+    }
+  };
+
+  const handleReset = async () => {
+    setIsResetting(true);
+    try {
+      await axios.delete(`${API}/financial-accounts/reset`, authHeaders());
+      setItems([]);
+      setIsResetOpen(false);
+      void refetch();
+      toast.success('Portafolio reiniciado');
+    } catch (e) {
+      const message = axios.isAxiosError<{ message?: string }>(e) ? e.response?.data?.message : undefined;
+      toast.error(message ?? 'Error al reiniciar el portafolio');
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -130,11 +149,14 @@ export default function Portfolio() {
             <p className="text-text-secondary mt-1">Resumen global, valor real y cierres mensuales</p>
           </div>
         </div>
-        <button onClick={() => setDrawerAccount(null)}
-          className="flex items-center justify-center gap-2 bg-brand-green hover:bg-brand-green-light text-white px-4 py-2 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20">
-          <Plus size={16} />
-          Nueva cuenta
-        </button>
+        <div className="flex items-center gap-2">
+          <ResetModuleButton label="Reiniciar portafolio" title="Borrar cuentas, movimientos y cierres mensuales" onClick={() => setIsResetOpen(true)} />
+          <button onClick={() => setDrawerAccount(null)}
+            className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-brand-green hover:bg-brand-green-light text-white px-4 py-2 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20">
+            <Plus size={16} />
+            Nueva cuenta
+          </button>
+        </div>
       </div>
 
       <PortfolioKpis totalDeposited={totalDeposited} totalRealValue={totalRealValue} monthlySnapshots={monthlySnapshots} />
@@ -200,6 +222,20 @@ export default function Portfolio() {
           monthlySnapshots={monthlySnapshots}
           onSaved={refetch}
           onClose={() => setIsCloseOpen(false)}
+        />
+      )}
+
+      {isResetOpen && (
+        <ResetModuleModal
+          title="¿Reiniciar portafolio?"
+          items={[
+            'Todas tus cuentas e inversiones',
+            'Todos sus movimientos (depósitos, retiros, gastos y transferencias)',
+            'Los cortes por cuenta y todos tus cierres mensuales',
+          ]}
+          isSubmitting={isResetting}
+          onConfirm={() => void handleReset()}
+          onClose={() => setIsResetOpen(false)}
         />
       )}
     </div>

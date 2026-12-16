@@ -11,6 +11,7 @@ import BankLogo from '../../../components/credit-cards/BankLogo';
 import CreditCardVisual from '../../../components/credit-cards/CreditCardVisual';
 import PaymentProgressRing from '../../../components/credit-cards/PaymentProgressRing';
 import CardFormModal from './CardFormModal';
+import ResetModuleModal, { ResetModuleButton } from '../../../components/ResetModuleModal';
 import { fmt, fmtDayMonth, type CreditCardItem } from '../../../utils/creditCards';
 
 type StatusTab = 'ALL' | 'PENDING' | 'PAID';
@@ -63,6 +64,8 @@ export default function CreditCards() {
   const [formCard, setFormCard] = useState<CreditCardItem | null | undefined>(undefined);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isResetOpen, setIsResetOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
   const [tab, setTab] = useState<StatusTab>('ALL');
   const [search, setSearch] = useState('');
@@ -89,6 +92,7 @@ export default function CreditCards() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchCards(); }, [fetchCards]);
 
   const handleDelete = async (id: string, name: string) => {
@@ -102,6 +106,21 @@ export default function CreditCards() {
       toast.error('Error al eliminar la tarjeta');
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleReset = async () => {
+    setIsResetting(true);
+    try {
+      await axios.delete(`${API}/credit-cards/reset`, { headers: authHeaders() });
+      setIsResetOpen(false);
+      toast.success('Tarjetas reiniciadas');
+      void fetchCards();
+    } catch (e) {
+      const message = axios.isAxiosError<{ message?: string }>(e) ? e.response?.data?.message : undefined;
+      toast.error(message ?? 'Error al reiniciar las tarjetas');
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -211,13 +230,16 @@ export default function CreditCards() {
             <p className="text-text-secondary mt-1">Seguimiento de cortes, límites y pagos de tus tarjetas.</p>
           </div>
         </div>
-        <button
-          onClick={() => setFormCard(null)}
-          className="bg-brand-green hover:bg-brand-green-light text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20 flex items-center justify-center gap-2 w-full md:w-auto"
-        >
-          <Plus size={20} />
-          Nueva Tarjeta
-        </button>
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <ResetModuleButton label="Reiniciar tarjetas" title="Borrar tarjetas, compras y pagos" onClick={() => setIsResetOpen(true)} />
+          <button
+            onClick={() => setFormCard(null)}
+            className="bg-brand-green hover:bg-brand-green-light text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20 flex items-center justify-center gap-2 flex-1 md:flex-none"
+          >
+            <Plus size={20} />
+            Nueva Tarjeta
+          </button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -439,6 +461,20 @@ export default function CreditCards() {
           card={formCard}
           onClose={() => setFormCard(undefined)}
           onSaved={() => { setFormCard(undefined); void fetchCards(); }}
+        />
+      )}
+      {isResetOpen && (
+        <ResetModuleModal
+          title="¿Reiniciar tarjetas?"
+          items={[
+            'Todas tus tarjetas de crédito',
+            'Todas sus compras, incluidas las de meses sin intereses',
+            'Todo el historial de pagos y cortes',
+          ]}
+          warning="Las suscripciones ligadas a una tarjeta se conservan, pero quedarán sin tarjeta asignada."
+          isSubmitting={isResetting}
+          onConfirm={() => void handleReset()}
+          onClose={() => setIsResetOpen(false)}
         />
       )}
     </div>
