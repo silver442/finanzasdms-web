@@ -15,7 +15,6 @@ import InstallPwaBanner from './components/InstallPwaBanner';
 import PwaUpdatePrompt from './components/PwaUpdatePrompt';
 import Dashboard from './pages/user/Dashboard';
 import Profile from './pages/user/Profile';
-import AccountMonitor from './pages/user/AccountMonitor';
 import ModuleStore from './pages/user/ModuleStore';
 import Crypto from './pages/user/Crypto';
 import Investments from './pages/user/Investments';
@@ -192,7 +191,7 @@ function App() {
           <Route element={<ModuleRoute flag="hasFinanceAcademyModule" />}>
             <Route path="/academy" element={<ModulePlaceholder title="Academia de Finanzas" />} />
           </Route>
-          <Route path="/monitor-cuentas" element={<AccountMonitor />} />
+          <Route path="/monitor-cuentas" element={<Navigate to="/portfolio?tab=monitor" replace />} />
           <Route path="/tienda" element={<ModuleStore />} />
         </Route>
         

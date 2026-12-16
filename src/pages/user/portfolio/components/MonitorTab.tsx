@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { Activity, AlertTriangle, ChevronDown, Settings, Plus, X, TrendingUp, ShoppingBag } from 'lucide-react';
-import { todayMx } from '../../utils/dates';
+import { AlertTriangle, ChevronDown, Settings, Plus, X, TrendingUp, ShoppingBag } from 'lucide-react';
+import { todayMx } from '../../../../utils/dates';
+import { TYPE_LABEL, type AccountType } from '../portfolio.config';
 
 const API = import.meta.env.VITE_API_URL;
 const authHeaders = () => ({
@@ -21,7 +22,7 @@ interface DailyEntry {
 interface MonitorItem {
   id: string;
   name: string;
-  type: 'CASH' | 'FIXED_INCOME' | 'VARIABLE_INCOME';
+  type: AccountType;
   periodStartDay: number;
   periodStart: string;
   periodEnd: string;
@@ -85,7 +86,8 @@ function ProgressBar({ current, min, label }: { current: number; min: number; la
   );
 }
 
-export default function AccountMonitor() {
+// Pestaña "Monitor de Comisiones" del Portafolio (antes página /monitor-cuentas)
+export default function MonitorTab() {
   const [items, setItems] = useState<MonitorItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -114,6 +116,7 @@ export default function AccountMonitor() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial
   useEffect(() => { void fetchStatus(); }, [fetchStatus]);
 
   const openRules = (item: MonitorItem) => {
@@ -185,14 +188,8 @@ export default function AccountMonitor() {
   const cashItems = items.filter((i) => i.type === 'CASH');
 
   return (
-    <div className="p-6 max-w-5xl mx-auto">
-      <div className="flex items-center gap-3 mb-8">
-        <Activity size={28} className="text-brand-green-light" />
-        <div>
-          <h1 className="text-2xl font-extrabold text-white">Monitor de Cuentas</h1>
-          <p className="text-text-secondary text-sm">Saldo promedio y gasto mínimo por periodo de corte</p>
-        </div>
-      </div>
+    <div>
+      <p className="text-text-secondary text-sm mb-6">Saldo promedio y gasto mínimo por periodo de corte para evitar comisiones.</p>
 
       {cashItems.length === 0 && (
         <div className="text-center py-16 text-text-muted">No tienes cuentas corrientes registradas aún.</div>
@@ -307,6 +304,7 @@ export default function AccountMonitor() {
             <input
               type="text"
               placeholder="ej. Compra supermercado"
+              maxLength={200}
               value={movForm.description}
               onChange={(e) => setMovForm((f) => ({ ...f, description: e.target.value }))}
               className="w-full bg-surface-base border border-surface-border focus:border-brand-green rounded-lg px-4 py-2 text-white mb-4 outline-none"
@@ -367,7 +365,7 @@ function AccountCard({
           <p className="text-text-muted text-xs mt-0.5">{periodLabel} · {item.daysElapsed}/{item.totalDays} días</p>
         </div>
         <span className={`text-xs font-bold px-2 py-1 rounded-full ${isCash ? 'bg-blue-500/10 text-blue-400' : 'bg-brand-green/10 text-brand-green-light'}`}>
-          {isCash ? 'CORRIENTE' : item.type === 'FIXED_INCOME' ? 'RENTA FIJA' : 'RENTA VAR.'}
+          {TYPE_LABEL[item.type].toUpperCase()}
         </span>
       </div>
 

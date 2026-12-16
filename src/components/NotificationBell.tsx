@@ -4,7 +4,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import {
   AlertTriangle, Bell, BellOff, Bitcoin, CalendarClock, CheckCheck, CheckCircle2, Clock,
-  CreditCard, Landmark, Receipt, RefreshCw, Users, X, XCircle,
+  CreditCard, Landmark, PieChart, Receipt, RefreshCw, Users, X, XCircle,
 } from 'lucide-react';
 import { syncRoleFromServer } from '../utils/userSync';
 
@@ -49,6 +49,7 @@ const TYPE_STYLE: Record<string, { Icon: typeof Bell; cls: string }> = {
   INVESTOR_APPLICATION_SUBMITTED: { Icon: Users,        cls: 'bg-blue-500/15 text-blue-400' },
   INVESTOR_APPLICATION_APPROVED:  { Icon: CheckCircle2, cls: 'bg-brand-green/15 text-brand-green-light' },
   INVESTOR_APPLICATION_REJECTED:  { Icon: XCircle,      cls: 'bg-red-500/15 text-red-400' },
+  PORTFOLIO_MONTHLY_CLOSE:        { Icon: PieChart,     cls: 'bg-brand-green/15 text-brand-green-light' },
 };
 const DEFAULT_STYLE = { Icon: Bell, cls: 'bg-surface-elevated text-text-secondary' };
 

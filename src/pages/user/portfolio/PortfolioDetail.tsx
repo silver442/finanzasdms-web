@@ -1,19 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { todayMx } from '../../../utils/dates';
-
-interface PortfolioItem {
-  id: string;
-  name: string;
-  category: string;
-  type: 'CASH' | 'FIXED_INCOME' | 'VARIABLE_INCOME';
-  deposited: number;
-  realValue: number;
-  color: string;
-}
+import { MONTHS, TYPE_LABEL, apiErrorMessage, isCashType, txDayKey, type PortfolioItem } from './portfolio.config';
 
 interface AccountTransaction {
   id: string;
@@ -31,12 +22,6 @@ interface AccountSnapshot {
   realValue: number;
 }
 
-const ENUM_TO_LABEL: Record<string, string> = {
-  CASH: 'Cuenta corriente',
-  FIXED_INCOME: 'Renta fija',
-  VARIABLE_INCOME: 'Renta Variable',
-};
-
 const TX_TYPE_LABEL: Record<string, string> = {
   DEPOSIT: 'Depósito',
   WITHDRAW: 'Retiro',
@@ -50,8 +35,50 @@ const MOV_TYPE_MAP: Record<string, 'DEPOSIT' | 'WITHDRAW' | 'EXPENSE'> = {
   'Gasto': 'EXPENSE',
 };
 
-const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+type HistoryView = 'individual' | 'week' | 'month';
+
+const HISTORY_VIEWS: { key: HistoryView; label: string }[] = [
+  { key: 'individual', label: 'Individual' },
+  { key: 'week', label: 'Por semana' },
+  { key: 'month', label: 'Por mes' },
+];
+
+interface PeriodGroup {
+  key: string;
+  label: string;
+  income: number;
+  outcome: number;
+  transactions: AccountTransaction[];
+}
+
+const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// Agrupa movimientos por semana (lun–dom) o por mes; conserva el orden (más reciente primero)
+function groupTransactions(transactions: AccountTransaction[], view: 'week' | 'month'): PeriodGroup[] {
+  const groups = new Map<string, PeriodGroup>();
+  for (const tx of transactions) {
+    const [y, m, d] = txDayKey(tx.date).split('-').map(Number);
+    let key: string;
+    let label: string;
+    if (view === 'month') {
+      key = `${y}-${m}`;
+      label = `${MONTHS[m - 1]} ${y}`;
+    } else {
+      const day = new Date(Date.UTC(y, m - 1, d));
+      const monday = new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000);
+      const sunday = new Date(monday.getTime() + 6 * 86_400_000);
+      const part = (dt: Date) => `${String(dt.getUTCDate()).padStart(2, '0')} ${SHORT_MONTHS[dt.getUTCMonth()]}`;
+      key = monday.toISOString().slice(0, 10);
+      label = `${part(monday)} – ${part(sunday)} ${sunday.getUTCFullYear()}`;
+    }
+    const group = groups.get(key) ?? { key, label, income: 0, outcome: 0, transactions: [] };
+    if (tx.type === 'DEPOSIT') group.income += Number(tx.amount);
+    else group.outcome += Number(tx.amount);
+    group.transactions.push(tx);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
 
 const API = import.meta.env.VITE_API_URL;
 const authHeaders = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
@@ -60,8 +87,29 @@ const fmt = (v: number) =>
   new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(v);
 const fmtPct = (v: number) =>
   new Intl.NumberFormat('es-MX', { style: 'percent', minimumFractionDigits: 2 }).format(v);
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' });
+const fmtDate = (iso: string) => {
+  const [y, m, d] = txDayKey(iso).split('-');
+  return `${d}/${m}/${y.slice(2)}`;
+};
+
+function TransactionRow({ tx, nested = false }: { tx: AccountTransaction; nested?: boolean }) {
+  const isIncome = tx.type === 'DEPOSIT';
+  const amount = isIncome ? Number(tx.amount) : -Number(tx.amount);
+  const cell = nested ? 'px-4 py-2 text-xs' : 'p-4';
+  return (
+    <tr className={nested ? 'bg-surface-base/40' : 'hover:bg-surface-elevated/30'}>
+      <td className={`${cell} text-text-primary ${nested ? 'pl-8' : ''}`}>{fmtDate(tx.date)}</td>
+      <td className={`${cell} font-medium ${isIncome ? 'text-brand-green-light' : 'text-red-400'}`}>
+        {TX_TYPE_LABEL[tx.type] ?? tx.type}
+      </td>
+      <td className={`${cell} text-text-secondary text-xs`} colSpan={nested ? 1 : undefined}>{tx.description}</td>
+      <td className={`${cell} text-right font-bold ${amount >= 0 ? 'text-brand-green-light' : 'text-red-400'}`}>
+        {amount >= 0 ? '+' : ''}{fmt(amount)}
+      </td>
+      {nested && <td className={cell}></td>}
+    </tr>
+  );
+}
 
 function RendimientoRow({ open, close, label }: { open: number; close: number; label: string }) {
   const gain = close - open;
@@ -92,6 +140,8 @@ export default function PortfolioDetail() {
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({ date: todayMx(), type: 'Depósito', amount: '' });
+  const [historyView, setHistoryView] = useState<HistoryView>('individual');
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
     if (!id) return;
@@ -111,7 +161,8 @@ export default function PortfolioDetail() {
     }
   }, [id]);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial
+  useEffect(() => { void fetchAll(); }, [fetchAll]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,8 +180,8 @@ export default function PortfolioDetail() {
       toast.success('Movimiento registrado');
       setForm((p) => ({ ...p, amount: '' }));
       await fetchAll();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? 'Error al registrar el movimiento');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Error al registrar el movimiento'));
     } finally {
       setSaving(false);
     }
@@ -220,10 +271,11 @@ export default function PortfolioDetail() {
 
   const deposited = Number(account.deposited);
   const realValue = Number(account.realValue);
-  const isCash = account.type === 'CASH';
+  const isCash = isCashType(account.type);
   const gain = isCash ? 0 : realValue - deposited;
   const color = account.color ?? '#10B981';
-  const label = ENUM_TO_LABEL[account.type] ?? account.type;
+  const label = TYPE_LABEL[account.type] ?? account.type;
+  const groups = historyView === 'individual' ? [] : groupTransactions(transactions, historyView);
 
   const annualRows = buildAnnualRows();
   const monthlyRows = buildMonthlyRows();
@@ -258,6 +310,11 @@ export default function PortfolioDetail() {
                 style={{ backgroundColor: color + '33', color, borderColor: color + '66' }}>
                 {label}
               </span>
+              {account.tag && (
+                <span className="bg-white/5 border border-white/10 text-text-secondary text-xs px-2 py-0.5 rounded-full">
+                  {account.tag}
+                </span>
+              )}
             </div>
             <p className="text-text-secondary text-sm">{account.category}</p>
           </div>
@@ -327,44 +384,85 @@ export default function PortfolioDetail() {
 
         {/* COLUMNA DER — Historial de movimientos */}
         <div className="lg:col-span-2 bg-surface-card rounded-2xl border border-surface-border overflow-hidden">
-          <div className="p-5 border-b border-surface-border">
+          <div className="p-5 border-b border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-white">Historial de Movimientos</h2>
+            <div className="flex bg-surface-base rounded-lg p-1 border border-surface-border">
+              {HISTORY_VIEWS.map((v) => (
+                <button key={v.key} type="button" onClick={() => { setHistoryView(v.key); setExpandedGroup(null); }}
+                  className={`flex-1 px-3 py-1 text-xs font-medium rounded-md transition-all whitespace-nowrap ${
+                    historyView === v.key ? 'bg-brand-green text-white shadow' : 'text-text-secondary hover:text-white'
+                  }`}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-text-secondary bg-surface-base/50">
-                <tr>
-                  <th className="p-4 font-semibold">Fecha</th>
-                  <th className="p-4 font-semibold">Tipo</th>
-                  <th className="p-4 font-semibold">Descripción</th>
-                  <th className="p-4 font-semibold text-right">Importe</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-700/50">
-                {transactions.length === 0 ? (
+            {historyView === 'individual' ? (
+              <table className="w-full text-left text-sm">
+                <thead className="text-text-secondary bg-surface-base/50">
                   <tr>
-                    <td colSpan={4} className="p-8 text-center text-text-muted">Sin movimientos registrados</td>
+                    <th className="p-4 font-semibold">Fecha</th>
+                    <th className="p-4 font-semibold">Tipo</th>
+                    <th className="p-4 font-semibold">Descripción</th>
+                    <th className="p-4 font-semibold text-right">Importe</th>
                   </tr>
-                ) : (
-                  transactions.map((tx) => {
-                    const isIncome = tx.type === 'DEPOSIT';
-                    const amount = isIncome ? Number(tx.amount) : -Number(tx.amount);
-                    return (
-                      <tr key={tx.id} className="hover:bg-surface-elevated/30">
-                        <td className="p-4 text-text-primary">{fmtDate(tx.date)}</td>
-                        <td className={`p-4 font-medium ${isIncome ? 'text-brand-green-light' : 'text-red-400'}`}>
-                          {TX_TYPE_LABEL[tx.type] ?? tx.type}
-                        </td>
-                        <td className="p-4 text-text-secondary text-xs">{tx.description}</td>
-                        <td className={`p-4 text-right font-bold ${amount >= 0 ? 'text-brand-green-light' : 'text-red-400'}`}>
-                          {amount >= 0 ? '+' : ''}{fmt(amount)}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-700/50">
+                  {transactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-8 text-center text-text-muted">Sin movimientos registrados</td>
+                    </tr>
+                  ) : (
+                    transactions.map((tx) => <TransactionRow key={tx.id} tx={tx} />)
+                  )}
+                </tbody>
+              </table>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead className="text-text-secondary bg-surface-base/50">
+                  <tr>
+                    <th className="p-4 font-semibold">{historyView === 'week' ? 'Semana' : 'Mes'}</th>
+                    <th className="p-4 font-semibold text-right">Entradas</th>
+                    <th className="p-4 font-semibold text-right">Salidas</th>
+                    <th className="p-4 font-semibold text-right">Neto</th>
+                    <th className="p-4 w-10"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-700/50">
+                  {groups.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-8 text-center text-text-muted">Sin movimientos registrados</td>
+                    </tr>
+                  ) : (
+                    groups.map((g) => {
+                      const net = g.income - g.outcome;
+                      const isExpanded = expandedGroup === g.key;
+                      return (
+                        <Fragment key={g.key}>
+                          <tr onClick={() => setExpandedGroup(isExpanded ? null : g.key)}
+                            className="hover:bg-surface-elevated/30 cursor-pointer">
+                            <td className="p-4">
+                              <p className="text-text-primary font-medium whitespace-nowrap">{g.label}</p>
+                              <p className="text-xs text-text-muted">{g.transactions.length} {g.transactions.length === 1 ? 'movimiento' : 'movimientos'}</p>
+                            </td>
+                            <td className="p-4 text-right text-brand-green-light whitespace-nowrap">{g.income > 0 ? `+${fmt(g.income)}` : '—'}</td>
+                            <td className="p-4 text-right text-red-400 whitespace-nowrap">{g.outcome > 0 ? fmt(-g.outcome) : '—'}</td>
+                            <td className={`p-4 text-right font-bold whitespace-nowrap ${net >= 0 ? 'text-brand-green-light' : 'text-red-400'}`}>
+                              {net >= 0 ? '+' : ''}{fmt(net)}
+                            </td>
+                            <td className="p-4">
+                              <ChevronDown size={16} className={`text-text-muted transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                            </td>
+                          </tr>
+                          {isExpanded && g.transactions.map((tx) => <TransactionRow key={tx.id} tx={tx} nested />)}
+                        </Fragment>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       </div>

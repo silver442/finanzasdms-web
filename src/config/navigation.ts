@@ -1,6 +1,6 @@
 import type React from 'react';
 import {
-  Activity, LayoutDashboard, CreditCard, CalendarClock, Landmark, PieChart, Bitcoin, TrendingUp,
+  LayoutDashboard, CreditCard, CalendarClock, Landmark, PieChart, Bitcoin, TrendingUp,
   ChartLine, Calculator, HandCoins, Wallet, GraduationCap, UserRound, ArrowLeftRight, CalendarDays, Briefcase,
 } from 'lucide-react';
 
@@ -59,7 +59,6 @@ export const userModules: UserModule[] = [
   { name: 'Suscripciones',       shortName: 'Suscrip.',    path: '/subscriptions',   icon: CalendarClock, requiredFlag: 'hasSubscriptionsModule'   },
   { name: 'Préstamos',           shortName: 'Préstamos',   path: '/loans',           icon: Landmark,      requiredFlag: 'hasLoansModule'           },
   { name: 'Portafolio',          shortName: 'Portafolio',  path: '/portfolio',       icon: PieChart                                                },
-  { name: 'Monitor de Cuentas',  shortName: 'Monitor',     path: '/monitor-cuentas', icon: Activity                                                },
   { name: 'Inversiones Cripto',  shortName: 'Cripto',      path: '/crypto',          icon: Bitcoin,       requiredFlag: 'hasCryptoModule'          },
   { name: 'Gana Dinero',         shortName: 'Gana Dinero', path: '/investments',     icon: TrendingUp,    requiredFlag: 'hasMakeMoneyModule'       },
   { name: 'Bolsa de Valores',    shortName: 'Bolsa',       path: '/stocks',            icon: ChartLine,     requiredFlag: 'hasStockMarketModule'      },
