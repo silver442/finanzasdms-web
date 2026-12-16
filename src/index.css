@@ -68,6 +68,14 @@ body {
   font-family: var(--font-mono);
 }
 
+/* Scroll horizontal sin barra visible (pestañas en móvil) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* ── Glassmorphism system ── */
 .glass {
   background: rgba(22, 32, 50, 0.55);

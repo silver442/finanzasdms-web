@@ -166,17 +166,18 @@ export default function Portfolio() {
       )}
 
       {/* Pestañas */}
-      <div className="border-b border-surface-border mb-4 overflow-x-auto">
+      {/* Subrayado activo con after: dentro del botón (sin -mb-px) para que nunca haya desborde vertical */}
+      <div className="border-b border-surface-border mb-4 overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar">
         <nav className="flex gap-1 min-w-max">
           {PORTFOLIO_TABS.map((tab) => {
             const isActive = tab.key === activeTab.key;
             return (
               <button key={tab.key}
                 onClick={() => { setTab(tab.key); setFilter(''); }}
-                className={`px-3 md:px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
+                className={`relative px-3 md:px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:transition-colors ${
                   isActive
-                    ? 'border-brand-green-light text-brand-green-light'
-                    : 'border-transparent text-text-secondary hover:text-white'
+                    ? 'text-brand-green-light after:bg-brand-green-light'
+                    : 'text-text-secondary hover:text-white after:bg-transparent'
                 }`}>
                 {tab.label}
               </button>

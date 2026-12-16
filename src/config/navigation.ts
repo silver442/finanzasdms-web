@@ -44,6 +44,7 @@ export function getUserFlags(): UserFlags {
 }
 
 // ─── Módulos de usuario (compartidos por Sidebar y BottomNav) ─────────────────
+// `name` es la etiqueta corta del menú (el título de cada página puede ser más largo)
 
 export type UserModule = {
   name: string;
@@ -54,22 +55,22 @@ export type UserModule = {
 };
 
 export const userModules: UserModule[] = [
-  { name: 'Resumen Financiero',  shortName: 'Resumen',     path: '/dashboard',       icon: LayoutDashboard },
-  { name: 'Tarjetas de Crédito', shortName: 'Tarjetas',    path: '/credit-cards',    icon: CreditCard,    requiredFlag: 'hasCreditCardsModule'     },
+  { name: 'Resumen',             shortName: 'Resumen',     path: '/dashboard',       icon: LayoutDashboard },
+  { name: 'Tarjetas',            shortName: 'Tarjetas',    path: '/credit-cards',    icon: CreditCard,    requiredFlag: 'hasCreditCardsModule'     },
   { name: 'Suscripciones',       shortName: 'Suscrip.',    path: '/subscriptions',   icon: CalendarClock, requiredFlag: 'hasSubscriptionsModule'   },
   { name: 'Préstamos',           shortName: 'Préstamos',   path: '/loans',           icon: Landmark,      requiredFlag: 'hasLoansModule'           },
   { name: 'Portafolio',          shortName: 'Portafolio',  path: '/portfolio',       icon: PieChart                                                },
-  { name: 'Inversiones Cripto',  shortName: 'Cripto',      path: '/crypto',          icon: Bitcoin,       requiredFlag: 'hasCryptoModule'          },
+  { name: 'Cripto',              shortName: 'Cripto',      path: '/crypto',          icon: Bitcoin,       requiredFlag: 'hasCryptoModule'          },
   { name: 'Gana Dinero',         shortName: 'Gana Dinero', path: '/investments',     icon: TrendingUp,    requiredFlag: 'hasMakeMoneyModule'       },
-  { name: 'Bolsa de Valores',    shortName: 'Bolsa',       path: '/stocks',            icon: ChartLine,     requiredFlag: 'hasStockMarketModule'      },
+  { name: 'Bolsa',               shortName: 'Bolsa',       path: '/stocks',            icon: ChartLine,     requiredFlag: 'hasStockMarketModule'      },
   { name: 'Interés Compuesto',   shortName: 'Interés',     path: '/compound-interest', icon: Calculator,    requiredFlag: 'hasCompoundInterestModule' },
-  { name: 'Deuda Externa',       shortName: 'Deuda',       path: '/external-debt',     icon: HandCoins,     requiredFlag: 'hasExternalDebtModule'     },
+  { name: 'Deudas',              shortName: 'Deudas',      path: '/external-debt',     icon: HandCoins,     requiredFlag: 'hasExternalDebtModule'     },
   { name: 'Presupuesto',         shortName: 'Presupuesto', path: '/budget',            icon: Wallet,        requiredFlag: 'hasBudgetModule'           },
-  { name: 'Academia de Finanzas', shortName: 'Academia',   path: '/academy',           icon: GraduationCap, requiredFlag: 'hasFinanceAcademyModule'   },
+  { name: 'Academia',            shortName: 'Academia',    path: '/academy',           icon: GraduationCap, requiredFlag: 'hasFinanceAcademyModule'   },
 ];
 
 // ─── Sección Inversionista (rol INVESTOR / ADMIN / SUPER_ADMIN) ───────────────
-// También son las pestañas de InvestorLayout.
+// Pestañas de InvestorLayout (el Sidebar solo tiene un enlace directo a /investor/wallet).
 
 export const investorModules: { name: string; path: string; icon: React.ElementType }[] = [
   { name: 'Cartera',         path: '/investor/wallet',    icon: Wallet         },
