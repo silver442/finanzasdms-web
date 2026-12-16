@@ -13,6 +13,7 @@ import MemberPicker from './MemberPicker';
 import { SharedByMeTable, SharedWithMeTable } from './SharedTables';
 import ServiceLogo from '../../../components/ServiceLogo';
 import DangerConfirmModal from '../../../components/DangerConfirmModal';
+import ResetModuleModal, { ResetModuleButton } from '../../../components/ResetModuleModal';
 import {
   API, EMPTY_FORM, FREQ_LABEL, apiMessage, authHeaders, fmt, nextPaymentLabel,
   type PickedMember, type SharedByMe, type SharedMember, type SharedWithMe, type Sub, type SubFormValues,
@@ -170,6 +171,8 @@ export default function Subscriptions() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
 
   // Modal de compartir
@@ -365,6 +368,25 @@ export default function Subscriptions() {
     }
   };
 
+  const handleReset = async () => {
+    setIsResetting(true);
+    try {
+      const { data } = await axios.delete<{ reset: boolean; notificationsSent: number }>(
+        `${API}/subscriptions/reset`, { headers: authHeaders() },
+      );
+      setIsResetOpen(false);
+      toast.success(data.notificationsSent > 0
+        ? `Suscripciones reiniciadas. Se notificó a ${data.notificationsSent} participante${data.notificationsSent !== 1 ? 's' : ''}.`
+        : 'Suscripciones reiniciadas');
+      window.dispatchEvent(new Event('notifications-updated'));
+      void fetchSubs();
+    } catch (e) {
+      toast.error(apiMessage(e) ?? 'Error al reiniciar las suscripciones');
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   const handleTogglePaid = async (memberId: string) => {
     try {
       await axios.patch(`${API}/shared-subscriptions/members/${memberId}/pay`, {}, { headers: authHeaders() });
@@ -399,6 +421,9 @@ export default function Subscriptions() {
     conmigo: sharedWithMe.length,
   };
   const pendingInvites = sharedWithMe.filter((i) => i.status === 'PENDING').length;
+  const hasActiveSharing =
+    sharedByMe.some((s) => s.members.some((m) => m.status !== 'DECLINED')) ||
+    sharedWithMe.some((i) => i.status !== 'DECLINED');
 
   const renderMine = () => subs.length === 0 ? (
     <div className="text-center py-16 px-6">
@@ -512,12 +537,15 @@ export default function Subscriptions() {
           </div>
         </div>
         {view.kind === 'list' && (
-          <button
-            onClick={() => openView({ kind: 'create' })}
-            className="bg-brand-green hover:bg-brand-green-light text-white px-6 py-3 rounded-2xl font-bold transition-all shadow-lg shadow-brand-green/20 flex items-center justify-center gap-2 shrink-0"
-          >
-            <Plus size={20} /> Nueva Suscripción
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ResetModuleButton label="Reiniciar suscripciones" title="Borrar tus suscripciones y salir de las compartidas" onClick={() => setIsResetOpen(true)} />
+            <button
+              onClick={() => openView({ kind: 'create' })}
+              className="bg-brand-green hover:bg-brand-green-light text-white px-6 py-3 rounded-2xl font-bold transition-all shadow-lg shadow-brand-green/20 flex items-center justify-center gap-2 flex-1 sm:flex-none"
+            >
+              <Plus size={20} /> Nueva Suscripción
+            </button>
+          </div>
         )}
       </div>
 
@@ -680,6 +708,23 @@ export default function Subscriptions() {
             </div>
           </div>
         </div>
+      )}
+
+      {isResetOpen && (
+        <ResetModuleModal
+          title="¿Reiniciar suscripciones?"
+          items={[
+            'Todas tus suscripciones y gastos recurrentes',
+            'Las suscripciones que compartes, con sus miembros y registros de pago',
+            'Tu participación en las suscripciones que otros comparten contigo',
+          ]}
+          warning={hasActiveSharing
+            ? 'Tienes suscripciones compartidas: se notificará a los demás participantes que fueron eliminadas o que dejaste de participar.'
+            : undefined}
+          isSubmitting={isResetting}
+          onConfirm={() => void handleReset()}
+          onClose={() => setIsResetOpen(false)}
+        />
       )}
 
       {pendingConfirm && (

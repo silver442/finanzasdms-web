@@ -103,7 +103,7 @@ export default function AdminHome() {
     <div className="p-8 text-white font-sans max-w-6xl mx-auto">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-brand-violet flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <ShieldCheck size={32} />
           Panel de Control
         </h1>

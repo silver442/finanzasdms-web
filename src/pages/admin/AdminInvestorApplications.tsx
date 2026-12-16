@@ -45,6 +45,7 @@ export default function AdminInvestorApplications() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchRows(tab); }, [fetchRows, tab]);
 
   const review = async (action: 'approve' | 'reject') => {
@@ -72,7 +73,7 @@ export default function AdminInvestorApplications() {
   return (
     <div className="p-4 sm:p-8 text-white font-sans max-w-6xl mx-auto">
       <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-text-primary flex items-center gap-3">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3">
           <UserCheck size={30} className="text-brand-green-light" />
           Solicitudes de Inversionistas
         </h1>

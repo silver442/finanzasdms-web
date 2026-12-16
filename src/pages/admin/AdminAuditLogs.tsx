@@ -101,7 +101,7 @@ export default function AdminAuditLogs() {
     <div className="p-4 sm:p-8 text-white font-sans max-w-7xl mx-auto">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-text-primary flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <ScrollText size={32} className="text-brand-green-light" />
           Bitácora de Auditoría
         </h1>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { isAdminRole, isInvestorAreaRole, isSuperAdminRole } from '../utils/roles';
-import { getUserFlags, investorModules, userModules, type UserFlags } from '../config/navigation';
+import { getUserFlags, userModules, type UserFlags } from '../config/navigation';
 import { isStatusVisible, useModuleStatuses } from '../utils/moduleConfig';
 import { useWallet } from '../hooks/useWallet';
 import {
@@ -35,13 +35,15 @@ function getUserName(): string {
 
 // ─── Módulos ──────────────────────────────────────────────────────────────────
 
+// Etiquetas cortas del menú; el título de cada página puede ser más largo
+
 // ADMIN y SUPER_ADMIN (rutas protegidas con AdminRoute en App.tsx)
 const adminModules = [
-  { name: 'Panel de Control',       path: '/admin/home',         icon: BarChart2      },
-  { name: 'Solicitudes Pendientes', path: '/admin/requests',     icon: ClipboardList  },
-  { name: 'Tarjetas Referidos',     path: '/admin/referrals',    icon: TrendingUp     },
-  { name: 'Gestión de Usuarios',    path: '/admin/users',        icon: Users          },
-  { name: 'Solicitudes de Inversionistas', path: '/admin/investor-applications', icon: UserCheck },
+  { name: 'Panel',                  path: '/admin/home',         icon: BarChart2      },
+  { name: 'Solicitudes',            path: '/admin/requests',     icon: ClipboardList  },
+  { name: 'Referidos',              path: '/admin/referrals',    icon: TrendingUp     },
+  { name: 'Usuarios',               path: '/admin/users',        icon: Users          },
+  { name: 'Inversionistas',         path: '/admin/investor-applications', icon: UserCheck },
 ];
 
 // Solo SUPER_ADMIN (rutas protegidas con SuperAdminRoute en App.tsx)
@@ -50,11 +52,11 @@ const superAdminModules = [
   { name: 'Cartera Activa',         path: '/admin/active-loans', icon: Briefcase         },
   { name: 'Bancos',                 path: '/admin/banks',        icon: Landmark          },
   { name: 'Migrar Datos',           path: '/admin/migration',    icon: DatabaseZap       },
-  { name: 'Bitácora de Auditoría',  path: '/admin/audit-logs',   icon: ScrollText        },
-  { name: 'Edición de Préstamos',   path: '/admin/loan-levels',  icon: SlidersHorizontal },
-  { name: 'Reparto a Inversionistas', path: '/admin/investor-payouts', icon: HandCoins },
-  { name: 'Carteras y Saldos',      path: '/admin/wallets',      icon: Wallet            },
-  { name: 'Configuración de Plataforma', path: '/admin/platform-config', icon: Settings2 },
+  { name: 'Bitácora',               path: '/admin/audit-logs',   icon: ScrollText        },
+  { name: 'Niveles y Mora',         path: '/admin/loan-levels',  icon: SlidersHorizontal },
+  { name: 'Repartos',               path: '/admin/investor-payouts', icon: HandCoins },
+  { name: 'Carteras',               path: '/admin/wallets',      icon: Wallet            },
+  { name: 'Configuración',          path: '/admin/platform-config', icon: Settings2 },
 ];
 
 // En modo colapsado (solo md+) el ítem se centra y pierde el padding horizontal
@@ -69,7 +71,7 @@ const navCls = (collapsed: boolean) => ({ isActive }: { isActive: boolean }) =>
 
 // ─── Sección del acordeón a la que pertenece una ruta ─────────────────────────
 
-type SectionKey = 'user' | 'investor' | 'admin' | 'superAdmin';
+type SectionKey = 'user' | 'admin' | 'superAdmin';
 
 const matchesPath = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
@@ -79,7 +81,7 @@ function sectionForPath(pathname: string): SectionKey | null {
   if (adminModules.some((m) => matchesPath(pathname, m.path))) return 'admin';
   // Resto de /admin (ej. /admin/loans/:id) cae en Administración
   if (pathname.startsWith('/admin')) return 'admin';
-  if (pathname.startsWith('/investor')) return 'investor';
+  // /investor/* es un enlace directo (sin sección): no abre ningún acordeón
   if (userModules.some((m) => matchesPath(pathname, m.path))) return 'user';
   return null;
 }
@@ -184,6 +186,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
   const itemCls = navCls(isCollapsed);
   // Colapsado no hay cabeceras de acordeón: en md+ las secciones se muestran siempre
   const sectionCls = (open: boolean) => `space-y-1 ${open ? '' : 'hidden'} ${isCollapsed ? 'md:block' : ''}`;
+  // Activo en cualquier pestaña de la sección Inversionista
+  const isInvestorPath = pathname === '/investor' || pathname.startsWith('/investor/');
 
   return (
     <aside className={`fixed md:relative inset-y-0 left-0 z-40 md:z-10 w-72 max-w-[85vw] ${isCollapsed ? 'md:w-20' : 'md:w-64'} shrink-0 bg-surface-card/90 backdrop-blur-md md:bg-surface-card border-r border-surface-border flex flex-col h-dvh md:h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:pt-0 md:pb-0 shadow-2xl md:shadow-none transition-all duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
@@ -248,31 +252,34 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
             ))}
         </div>
 
-        {/* Inversionista — se habilita al aprobarse la solicitud (INVESTOR) y para ADMIN / SUPER_ADMIN */}
+        {/* Inversionista — se habilita al aprobarse la solicitud (INVESTOR) y para ADMIN / SUPER_ADMIN.
+            Enlace directo: la navegación interna son las pestañas de InvestorLayout */}
         {isInvestorAreaRole(role) && (
-          <div className={`pt-2 ${isCollapsed ? 'md:mt-2 md:border-t md:border-surface-border' : ''}`}>
-            <button
-              onClick={() => toggleSection('investor')}
-              className={`w-full flex items-center justify-between px-2 py-2 text-xs font-bold text-text-muted uppercase tracking-wider hover:text-text-secondary transition-colors ${hideWhenCollapsed}`}
+          <div className={`pt-2 ${isCollapsed ? 'md:mt-2 md:border-t md:border-surface-border md:pt-3' : ''}`}>
+            <Link
+              to="/investor/wallet"
+              onClick={onClose}
+              title={isCollapsed ? 'Inversionista' : undefined}
+              aria-current={isInvestorPath ? 'page' : undefined}
+              className={`group flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium cursor-pointer transition-all active:scale-[0.98] ${
+                isCollapsed ? 'md:justify-center md:px-0' : ''
+              } ${
+                isInvestorPath
+                  ? 'bg-amber-500/10 text-amber-300 border border-amber-400/20 shadow-inner'
+                  : 'border border-transparent text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+              }`}
             >
-              <span className="flex items-center gap-2">
-                <BadgeDollarSign size={14} />
-                Inversionista
+              <span
+                className={`shrink-0 flex items-center justify-center w-8 h-8 rounded-full border transition-colors ${
+                  isInvestorPath
+                    ? 'bg-amber-500/25 border-amber-400/50'
+                    : 'bg-amber-500/15 border-amber-400/30 group-hover:bg-amber-500/20 group-hover:border-amber-400/40'
+                }`}
+              >
+                <BadgeDollarSign size={18} className="text-amber-400" />
               </span>
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${openSection === 'investor' ? 'rotate-180' : ''}`}
-              />
-            </button>
-
-            <div className={sectionCls(openSection === 'investor')}>
-              {investorModules.map(({ name: mName, path, icon: Icon }) => (
-                <NavLink key={path} to={path} className={itemCls} onClick={onClose} title={isCollapsed ? mName : undefined}>
-                  <Icon size={20} className="shrink-0" />
-                  <span className={`truncate ${hideWhenCollapsed}`}>{mName}</span>
-                </NavLink>
-              ))}
-            </div>
+              <span className={`truncate ${hideWhenCollapsed}`}>Inversionista</span>
+            </Link>
           </div>
         )}
 
@@ -344,9 +351,9 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
       <div className="shrink-0 pt-3 pb-3 border-t border-surface-border">
         {/* Tienda de Módulos */}
         <div className={`px-4 mb-3 ${isCollapsed ? 'md:px-3' : ''}`}>
-          <NavLink to="/tienda" className={itemCls} onClick={onClose} title={isCollapsed ? 'Tienda de Módulos' : undefined}>
+          <NavLink to="/tienda" className={itemCls} onClick={onClose} title={isCollapsed ? 'Tienda' : undefined}>
             <ShoppingBag size={20} className="shrink-0 text-brand-violet-light" />
-            <span className={`truncate ${hideWhenCollapsed}`}>Tienda de Módulos</span>
+            <span className={`truncate ${hideWhenCollapsed}`}>Tienda</span>
           </NavLink>
         </div>
 

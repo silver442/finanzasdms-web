@@ -63,6 +63,7 @@ export default function AdminMigration() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchUsers(); }, [fetchUsers]);
 
   const set = (key: keyof typeof EMPTY_FORM) =>
@@ -164,7 +165,7 @@ export default function AdminMigration() {
 
       {/* ── Header ── */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-violet-400 flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <DatabaseZap size={32} />
           Migración de Datos
         </h1>

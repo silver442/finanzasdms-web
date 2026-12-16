@@ -1,229 +1,66 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable react-hooks/set-state-in-effect */
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { Pencil, Trash2 } from 'lucide-react';
+import { CalendarCheck, Filter, History, Plus, Search, TrendingUp } from 'lucide-react';
+import { usePortfolio } from './hooks/usePortfolio';
+import PortfolioKpis from './components/PortfolioKpis';
+import MonthlyCloseBanner from './components/MonthlyCloseBanner';
+import AccountsTable from './components/AccountsTable';
+import AccountDrawer from './components/AccountDrawer';
+import MonthlyCloseDrawer from './components/MonthlyCloseDrawer';
+import DistributionChart from './components/DistributionChart';
+import ResetModuleModal, { ResetModuleButton } from '../../../components/ResetModuleModal';
+import { institutionOf } from './institutions';
+import { API, DEFAULT_TAB, PORTFOLIO_TABS, authHeaders, type PortfolioItem, type PortfolioTab } from './portfolio.config';
 
-interface PortfolioItem {
-  id: string;
-  name: string;
-  category: string;
-  type: 'CASH' | 'FIXED_INCOME' | 'VARIABLE_INCOME';
-  deposited: number;
-  realValue: number;
-  color: string;
-}
+// Valor del filtro: '' = todas, `cat:<categoría>`, `tag:<etiqueta>` o NO_TAG_FILTER
+const NO_TAG_FILTER = 'notag:';
 
-interface AccountSnapshot {
-  id: string;
-  accountId: string;
-  date: string;
-  deposited: number;
-  realValue: number;
-}
-
-const TYPE_TO_ENUM: Record<string, 'CASH' | 'FIXED_INCOME' | 'VARIABLE_INCOME'> = {
-  'Cuenta corriente': 'CASH',
-  'Renta fija': 'FIXED_INCOME',
-  'Renta Variable': 'VARIABLE_INCOME',
-};
-
-const ENUM_TO_LABEL: Record<string, string> = {
-  CASH: 'Cuenta corriente',
-  FIXED_INCOME: 'Renta fija',
-  VARIABLE_INCOME: 'Renta Variable',
-};
-
-const CATEGORIES_BY_TYPE: Record<string, string[]> = {
-  'Cuenta corriente': ['Débito', 'Ahorro', 'Nómina', 'Otro...'],
-  'Renta fija': ['Sofipo', 'Fintec', 'Cetes', 'Otro...'],
-  'Renta Variable': ['Acciones', 'ETFs', 'Fibras', 'Criptomonedas', 'Otro...'],
-};
-
-const EMPTY_ACCOUNT_FORM = {
-  investmentType: 'Renta fija',
-  category: 'Sofipo',
-  customCategory: '',
-  accountName: '',
-  deposited: '',
-  realValue: '',
-  color: '#10B981',
-};
-
-const API = import.meta.env.VITE_API_URL;
-const authHeaders = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(amount);
-const formatPercent = (percent: number) =>
-  new Intl.NumberFormat('es-MX', { style: 'percent', minimumFractionDigits: 2 }).format(percent);
-
-// Cron corre el día 1: snapshot con month=M representa el estado al inicio del mes M
-const computeMTD = (realValue: number, snaps: AccountSnapshot[], deposited: number): number | null => {
-  const now = new Date();
-  const base = snaps.find((s) => {
-    const d = new Date(s.date);
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-  });
-  const baseValue = (base && Number(base.realValue) !== 0) ? Number(base.realValue) : deposited;
-  if (baseValue === 0) return 0;
-  return (realValue - baseValue) / baseValue;
-};
-
-const computeYTD = (realValue: number, snaps: AccountSnapshot[], deposited: number): number | null => {
-  const now = new Date();
-  const base = snaps.find((s) => {
-    const d = new Date(s.date);
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === 0;
-  });
-  const baseValue = (base && Number(base.realValue) !== 0) ? Number(base.realValue) : deposited;
-  if (baseValue === 0) return 0;
-  return (realValue - baseValue) / baseValue;
-};
+const sortEs = (list: string[]) => [...new Set(list)].sort((a, b) => a.localeCompare(b, 'es'));
+const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function Portfolio() {
-  const [items, setItems] = useState<PortfolioItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [snapshotMap, setSnapshotMap] = useState<Record<string, AccountSnapshot[]>>({});
+  const { items, setItems, snapshotMap, monthlySnapshots, monitorMap, isLoading, refetch } = usePortfolio();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Modal crear
-  const [isNewAccountModalOpen, setIsNewAccountModalOpen] = useState(false);
-  const [accountStatus, setAccountStatus] = useState<'new' | 'existing'>('new');
-  const [isCustomCategory, setIsCustomCategory] = useState(false);
-  const [newAccount, setNewAccount] = useState(EMPTY_ACCOUNT_FORM);
+  const tabParam = searchParams.get('tab');
+  const activeTab = PORTFOLIO_TABS.find((t) => t.key === tabParam) ?? PORTFOLIO_TABS.find((t) => t.key === DEFAULT_TAB)!;
+  const setTab = (key: PortfolioTab) =>
+    setSearchParams(key === DEFAULT_TAB ? {} : { tab: key }, { replace: true });
 
-  // Modal editar
-  const [editingAccount, setEditingAccount] = useState<PortfolioItem | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', category: '', customCategory: '', investmentType: '', color: '' });
-  const [isEditCustomCategory, setIsEditCustomCategory] = useState(false);
+  const [filter, setFilter] = useState('');
+  const [search, setSearch] = useState('');
+  // Drawer de cuenta: undefined = cerrado, null = crear, cuenta = editar
+  const [drawerAccount, setDrawerAccount] = useState<PortfolioItem | null | undefined>(undefined);
+  const [isCloseOpen, setIsCloseOpen] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
-  const fetchAccounts = useCallback(async () => {
-    try {
-      const res = await axios.get(`${API}/financial-accounts`, authHeaders());
-      const accounts: PortfolioItem[] = res.data;
-      setItems(accounts);
-
-      // Carga snapshots de todas las cuentas en paralelo
-      if (accounts.length > 0) {
-        const results = await Promise.all(
-          accounts.map((acc) =>
-            axios
-              .get(`${API}/financial-accounts/${acc.id}/snapshots`, authHeaders())
-              .then((r) => ({ id: acc.id, snaps: r.data as AccountSnapshot[] }))
-              .catch(() => ({ id: acc.id, snaps: [] })),
-          ),
-        );
-        const map: Record<string, AccountSnapshot[]> = {};
-        results.forEach(({ id, snaps }) => { map[id] = snaps; });
-        setSnapshotMap(map);
-      }
-    } catch {
-      toast.error('Error al cargar el portafolio');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetchAccounts(); }, [fetchAccounts]);
+  const tags = useMemo(() => sortEs(items.map((i) => i.tag).filter((t): t is string => !!t)), [items]);
+  const hasUntagged = items.some((i) => !i.tag);
 
   const totalDeposited = items.reduce((acc, item) => acc + Number(item.deposited), 0);
   const totalRealValue = items.reduce((acc, item) => acc + Number(item.realValue), 0);
-  const totalGain = totalRealValue - totalDeposited;
 
-  const badgeStyle = (color: string) => ({
-    backgroundColor: color + '33',
-    color,
-    borderColor: color + '66',
+  const isSummary = activeTab.key === 'resumen';
+  const tabItems = items.filter((item) => !activeTab.type || item.type === activeTab.type);
+  const categories = sortEs(tabItems.map((i) => i.category));
+
+  const query = normalize(search.trim());
+  const visibleItems = tabItems.filter((item) => {
+    if (filter.startsWith('cat:') && item.category !== filter.slice(4)) return false;
+    if (filter.startsWith('tag:') && item.tag !== filter.slice(4)) return false;
+    if (filter === NO_TAG_FILTER && item.tag) return false;
+    if (!query) return true;
+    return [item.name, institutionOf(item), item.category, item.tag]
+      .some((field) => field && normalize(field).includes(query));
   });
 
-  const currentCategories = (type: string) => CATEGORIES_BY_TYPE[type] ?? ['Otro...'];
+  // Enlaces antiguos: el historial vive en su subpágina y el Monitor de Comisiones en el detalle de cada cuenta corriente
+  if (tabParam === 'historial') return <Navigate to="/portfolio/history" replace />;
+  if (tabParam === 'monitor') return <Navigate to="/portfolio?tab=corriente" replace />;
 
-  // ── CREAR CUENTA ──
-  const handleTypeChange = (type: string) => {
-    const cats = currentCategories(type);
-    setNewAccount({ ...newAccount, investmentType: type, category: cats[0] === 'Otro...' ? '' : cats[0], customCategory: '' });
-    setIsCustomCategory(false);
-  };
-
-  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setIsCustomCategory(value === 'Otro...');
-    setNewAccount({ ...newAccount, category: value, customCategory: '' });
-  };
-
-  const handleAddAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const finalCategory = isCustomCategory ? newAccount.customCategory : newAccount.category;
-    const isCashType = newAccount.investmentType === 'Cuenta corriente';
-    const finalDeposited = accountStatus === 'existing' ? parseFloat(newAccount.deposited) || 0 : 0;
-    const finalRealValue = accountStatus === 'existing' && !isCashType ? parseFloat(newAccount.realValue) || 0 : 0;
-
-    const payload = {
-      name: newAccount.accountName,
-      category: finalCategory,
-      type: TYPE_TO_ENUM[newAccount.investmentType],
-      color: newAccount.color,
-      ...(accountStatus === 'existing' && { deposited: finalDeposited, realValue: finalRealValue }),
-    };
-
-    try {
-      await axios.post(`${API}/financial-accounts`, payload, authHeaders());
-      await fetchAccounts();
-      setIsNewAccountModalOpen(false);
-      setNewAccount(EMPTY_ACCOUNT_FORM);
-      setIsCustomCategory(false);
-      setAccountStatus('new');
-      toast.success('Cuenta registrada correctamente');
-    } catch {
-      toast.error('Error al guardar la cuenta');
-    }
-  };
-
-  // ── EDITAR CUENTA ──
-  const openEdit = (item: PortfolioItem) => {
-    const label = ENUM_TO_LABEL[item.type] ?? 'Renta fija';
-    setEditForm({ name: item.name, category: item.category, customCategory: '', investmentType: label, color: item.color });
-    setIsEditCustomCategory(false);
-    setEditingAccount(item);
-  };
-
-  const handleEditTypeChange = (type: string) => {
-    const cats = currentCategories(type);
-    setEditForm({ ...editForm, investmentType: type, category: cats[0] === 'Otro...' ? '' : cats[0], customCategory: '' });
-    setIsEditCustomCategory(false);
-  };
-
-  const handleEditCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setIsEditCustomCategory(value === 'Otro...');
-    setEditForm({ ...editForm, category: value, customCategory: '' });
-  };
-
-  const handleEditAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingAccount) return;
-    const finalCategory = isEditCustomCategory ? editForm.customCategory : editForm.category;
-
-    const payload = {
-      name: editForm.name,
-      category: finalCategory,
-      type: TYPE_TO_ENUM[editForm.investmentType],
-      color: editForm.color,
-    };
-
-    try {
-      await axios.patch(`${API}/financial-accounts/${editingAccount.id}`, payload, authHeaders());
-      await fetchAccounts();
-      setEditingAccount(null);
-      toast.success('Cuenta actualizada');
-    } catch {
-      toast.error('Error al actualizar la cuenta');
-    }
-  };
-
-  // ── ELIMINAR CUENTA ──
   const handleDelete = async (item: PortfolioItem) => {
     if (!window.confirm(`¿Eliminar la cuenta "${item.name}"? Esta acción no se puede deshacer.`)) return;
     try {
@@ -235,250 +72,172 @@ export default function Portfolio() {
     }
   };
 
-  const renderRend = (value: number | null, isCash: boolean) => {
-    if (isCash) return <span className="text-text-muted text-xs">—</span>;
-    if (value === null) return <span className="text-text-muted text-xs">—</span>;
-    const isPos = value >= 0;
-    return (
-      <span className={`font-bold text-xs ${isPos ? 'text-brand-green-light' : 'text-red-400'}`}>
-        {isPos ? '+' : ''}{formatPercent(value)}
-      </span>
-    );
+  const handleReset = async () => {
+    setIsResetting(true);
+    try {
+      await axios.delete(`${API}/financial-accounts/reset`, authHeaders());
+      setItems([]);
+      setIsResetOpen(false);
+      void refetch();
+      toast.success('Portafolio reiniciado');
+    } catch (e) {
+      const message = axios.isAxiosError<{ message?: string }>(e) ? e.response?.data?.message : undefined;
+      toast.error(message ?? 'Error al reiniciar el portafolio');
+    } finally {
+      setIsResetting(false);
+    }
   };
 
-  // ── JSX del formulario de cuenta (compartido crear/editar) ──
-  const renderAccountForm = (
-    mode: 'create' | 'edit',
-    form: typeof newAccount | typeof editForm,
-    onTypeChange: (t: string) => void,
-    onCatChange: (e: React.ChangeEvent<HTMLSelectElement>) => void,
-    isCustomCat: boolean,
-    onSubmit: (e: React.FormEvent) => void,
-    onClose: () => void,
-  ) => {
-    const isEdit = mode === 'edit';
-    const isCashForm = form.investmentType === 'Cuenta corriente';
-    const setForm = isEdit
-      ? (v: Partial<typeof editForm>) => setEditForm((p) => ({ ...p, ...v }))
-      : (v: Partial<typeof newAccount>) => setNewAccount((p) => ({ ...p, ...v }));
-
-    return (
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className="bg-surface-card rounded-2xl border border-surface-border shadow-2xl w-full max-w-md p-6">
-          <h2 className="text-2xl font-bold text-white mb-6">{isEdit ? 'Editar Cuenta' : 'Agregar Nueva Cuenta'}</h2>
-          <form onSubmit={onSubmit} className="space-y-4">
-            {!isEdit && (
-              <div className="flex bg-surface-base rounded-lg p-1 border border-surface-border">
-                {(['new', 'existing'] as const).map((s) => (
-                  <button key={s} type="button" onClick={() => setAccountStatus(s)}
-                    className={`flex-1 py-2 text-sm font-medium rounded-md transition-colors ${accountStatus === s ? 'bg-brand-green text-white shadow' : 'text-text-secondary hover:text-white'}`}>
-                    {s === 'new' ? 'Cuenta Nueva (En ceros)' : 'Ya tengo saldo'}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-text-secondary text-sm font-medium mb-1">Tipo de Inversión</label>
-              <select value={form.investmentType} onChange={(e) => onTypeChange(e.target.value)}
-                className="w-full bg-surface-base border border-surface-border text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-green">
-                {Object.keys(TYPE_TO_ENUM).map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-text-secondary text-sm font-medium mb-1">Categoría</label>
-                <select value={form.category} onChange={onCatChange}
-                  className="w-full bg-surface-base border border-surface-border text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-green">
-                  {currentCategories(form.investmentType).map((cat) => <option key={cat} value={cat}>{cat}</option>)}
-                </select>
-                {isCustomCat && (
-                  <input type="text" placeholder="Escribe la categoría..." required
-                    value={isEdit ? (editForm as typeof editForm).customCategory : (newAccount).customCategory}
-                    onChange={(e) => setForm({ customCategory: e.target.value } as never)}
-                    className="w-full mt-2 bg-surface-base border border-brand-green/50 text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-green" />
-                )}
-              </div>
-              <div>
-                <label className="block text-text-secondary text-sm font-medium mb-1">Nombre</label>
-                <input type="text" placeholder="Ej. BBVA Débito" required
-                  value={isEdit ? editForm.name : newAccount.accountName}
-                  onChange={(e) => isEdit ? setEditForm((p) => ({ ...p, name: e.target.value })) : setNewAccount((p) => ({ ...p, accountName: e.target.value }))}
-                  className="w-full bg-surface-base border border-surface-border text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-green" />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="flex-1">
-                <label className="block text-text-secondary text-sm font-medium mb-1">Color del badge</label>
-                <div className="flex items-center gap-3">
-                  <input type="color" value={form.color}
-                    onChange={(e) => isEdit ? setEditForm((p) => ({ ...p, color: e.target.value })) : setNewAccount((p) => ({ ...p, color: e.target.value }))}
-                    className="h-9 w-14 rounded cursor-pointer bg-surface-base border border-surface-border p-0.5" />
-                  <span className="px-3 py-1 rounded-full text-xs font-bold border" style={badgeStyle(form.color)}>
-                    {ENUM_TO_LABEL[TYPE_TO_ENUM[form.investmentType]] ?? form.investmentType}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {!isEdit && accountStatus === 'existing' && (
-              <div className={`pt-2 border-t border-surface-border mt-2 ${isCashForm ? '' : 'grid grid-cols-2 gap-4'}`}>
-                <div>
-                  <label className="block text-text-secondary text-sm font-medium mb-1">Depositado Inicial</label>
-                  <input type="number" step="0.01" required value={newAccount.deposited}
-                    onChange={(e) => setNewAccount((p) => ({ ...p, deposited: e.target.value }))}
-                    className="w-full bg-surface-base border border-surface-border text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-green" />
-                </div>
-                {!isCashForm && (
-                  <div>
-                    <label className="block text-text-secondary text-sm font-medium mb-1">Valor Real Actual</label>
-                    <input type="number" step="0.01" required value={newAccount.realValue}
-                      onChange={(e) => setNewAccount((p) => ({ ...p, realValue: e.target.value }))}
-                      className="w-full bg-surface-base border border-surface-border text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-green" />
-                  </div>
-                )}
-                {isCashForm && (
-                  <p className="text-xs text-text-muted mt-1">El Valor Real siempre es igual al Depositado en cuentas corrientes.</p>
-                )}
-              </div>
-            )}
-
-            <div className="flex gap-4 mt-6">
-              <button type="button" onClick={onClose}
-                className="flex-1 bg-surface-elevated hover:bg-surface-elevated text-white py-2 rounded-lg transition-colors font-medium">Cancelar</button>
-              <button type="submit"
-                className="flex-1 bg-brand-green hover:bg-brand-green-light text-white py-2 rounded-lg transition-colors font-bold">
-                {isEdit ? 'Guardar Cambios' : 'Guardar Cuenta'}
-              </button>
-            </div>
-          </form>
-        </div>
+  const tableHeader = (
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 border-b border-surface-border">
+      <div>
+        <h2 className="text-lg font-bold text-white">
+          Mis cuentas <span className="text-text-muted font-medium">({visibleItems.length})</span>
+        </h2>
+        <p className="text-xs text-text-muted">Detalle de tus cuentas e inversiones por institución</p>
       </div>
-    );
-  };
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar cuenta o institución..."
+            className="w-full sm:w-64 bg-surface-base border border-surface-border text-white text-sm rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:border-brand-green" />
+        </div>
+        <div className="relative">
+          <Filter size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}
+            className="w-full sm:w-auto bg-surface-base border border-surface-border text-white text-sm rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:border-brand-green">
+            <option value="">Todas las categorías</option>
+            {categories.length > 0 && (
+              <optgroup label="Categoría">
+                {categories.map((c) => <option key={c} value={`cat:${c}`}>{c}</option>)}
+              </optgroup>
+            )}
+            {tags.length > 0 && (
+              <optgroup label="Etiqueta">
+                {tags.map((t) => <option key={t} value={`tag:${t}`}>{t}</option>)}
+                {hasUntagged && <option value={NO_TAG_FILTER}>Sin etiqueta</option>}
+              </optgroup>
+            )}
+          </select>
+        </div>
+        {isSummary && (
+          <>
+            <button onClick={() => setIsCloseOpen(true)}
+              className="flex items-center justify-center gap-2 border border-brand-green/30 text-brand-green-light hover:bg-brand-green/10 px-3 py-2 rounded-lg text-sm font-bold transition-colors whitespace-nowrap">
+              <CalendarCheck size={15} />
+              Guardar mes
+            </button>
+            <Link to="/portfolio/history"
+              className="flex items-center justify-center gap-2 border border-brand-green/30 text-brand-green-light hover:bg-brand-green/10 px-3 py-2 rounded-lg text-sm font-bold transition-colors whitespace-nowrap">
+              <History size={15} />
+              Historial Mensual
+            </Link>
+          </>
+        )}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="p-8 text-white font-sans max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row items-start md:items-center gap-4 mb-8">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-brand-green-light">Portafolio de Inversiones</h1>
-          <p className="text-text-secondary mt-2">Resumen global y valor real</p>
+    <div className="p-4 md:p-8 text-white font-sans max-w-7xl mx-auto">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div className="flex items-start gap-3">
+          <TrendingUp size={28} className="text-brand-green-light mt-1 shrink-0" />
+          <div>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-white">Portafolio</h1>
+            <p className="text-text-secondary mt-1">Resumen global, valor real y cierres mensuales</p>
+          </div>
         </div>
-        <button onClick={() => setIsNewAccountModalOpen(true)}
-          className="bg-brand-green hover:bg-brand-green-light text-white px-4 py-2 rounded-lg font-bold transition-colors shadow-lg w-full md:w-auto">
-          + Nueva Cuenta
-        </button>
-      </div>
-
-      <div className="bg-surface-card rounded-2xl border border-surface-border shadow-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          {isLoading ? (
-            <div className="p-12 text-center text-text-secondary">Cargando portafolio...</div>
-          ) : (
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead>
-                <tr className="bg-surface-base/80 text-text-primary uppercase tracking-wider border-b border-surface-border">
-                  <th className="p-4 font-semibold">Tipo</th>
-                  <th className="p-4 font-semibold">Categoría</th>
-                  <th className="p-4 font-semibold">Cuenta</th>
-                  <th className="p-4 font-semibold text-right">Depositado</th>
-                  <th className="p-4 font-semibold text-right">Valor Real</th>
-                  <th className="p-4 font-semibold text-right">Ganancia</th>
-                  <th className="p-4 font-semibold text-right">Rend. Mes</th>
-                  <th className="p-4 font-semibold text-right">Rend. Año</th>
-                  <th className="p-4 font-semibold text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-700/50">
-                {items.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="p-8 text-center text-text-muted">
-                      Sin cuentas registradas. Agrega tu primera cuenta.
-                    </td>
-                  </tr>
-                ) : (
-                  items.map((item) => {
-                    const isCash = item.type === 'CASH';
-                    const deposited = Number(item.deposited);
-                    const realValue = Number(item.realValue);
-                    const gain = isCash ? 0 : realValue - deposited;
-                    const isPositive = gain >= 0;
-                    const label = ENUM_TO_LABEL[item.type] ?? item.type;
-                    const color = item.color ?? '#10B981';
-                    const snaps = snapshotMap[item.id] ?? [];
-                    const mtd = isCash ? null : computeMTD(realValue, snaps, deposited);
-                    const ytd = isCash ? null : computeYTD(realValue, snaps, deposited);
-
-                    return (
-                      <tr key={item.id} className="hover:bg-surface-elevated/30 transition-colors">
-                        <td className="p-4">
-                          <span className="px-3 py-1 rounded-full text-xs font-bold border" style={badgeStyle(color)}>
-                            {label}
-                          </span>
-                        </td>
-                        <td className="p-4 text-text-primary">{item.category}</td>
-                        <td className="p-4">
-                          <Link to={`/portfolio/${item.id}`}
-                            className="font-bold text-white hover:text-brand-green-light transition-colors">
-                            {item.name}
-                          </Link>
-                        </td>
-                        <td className="p-4 text-right text-text-primary">{formatCurrency(deposited)}</td>
-                        <td className="p-4 text-right font-bold text-white">{formatCurrency(realValue)}</td>
-                        <td className={`p-4 text-right font-medium ${isCash ? 'text-text-muted' : isPositive ? 'text-brand-green-light' : 'text-red-400'}`}>
-                          {isCash ? '—' : `${isPositive ? '+' : ''}${formatCurrency(gain)}`}
-                        </td>
-                        <td className="p-4 text-right">{renderRend(mtd, isCash)}</td>
-                        <td className="p-4 text-right">{renderRend(ytd, isCash)}</td>
-                        <td className="p-4">
-                          <div className="flex items-center justify-center gap-2">
-                            <button onClick={() => openEdit(item)} title="Editar"
-                              className="text-text-secondary hover:text-brand-green-light transition-colors p-1 rounded hover:bg-brand-green/10">
-                              <Pencil size={15} />
-                            </button>
-                            <button onClick={() => handleDelete(item)} title="Eliminar"
-                              className="text-text-secondary hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10">
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-              {items.length > 0 && (
-                <tfoot>
-                  <tr className="bg-surface-base/90 border-t-2 border-surface-border">
-                    <td colSpan={3} className="p-4 text-right font-bold text-text-primary uppercase tracking-wider">Totales:</td>
-                    <td className="p-4 text-right font-bold text-text-primary">{formatCurrency(totalDeposited)}</td>
-                    <td className="p-4 text-right font-extrabold text-white text-lg">{formatCurrency(totalRealValue)}</td>
-                    <td className={`p-4 text-right font-extrabold text-lg ${totalGain >= 0 ? 'text-brand-green' : 'text-red-500'}`}>
-                      {totalGain >= 0 ? '+' : ''}{formatCurrency(totalGain)}
-                    </td>
-                    <td colSpan={3}></td>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          )}
+        <div className="flex items-center gap-2">
+          <ResetModuleButton label="Reiniciar portafolio" title="Borrar cuentas, movimientos y cierres mensuales" onClick={() => setIsResetOpen(true)} />
+          <button onClick={() => setDrawerAccount(null)}
+            className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-brand-green hover:bg-brand-green-light text-white px-4 py-2 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20">
+            <Plus size={16} />
+            Nueva cuenta
+          </button>
         </div>
       </div>
 
-      {/* MODAL CREAR */}
-      {isNewAccountModalOpen && renderAccountForm(
-        'create', newAccount,
-        handleTypeChange, handleCategoryChange, isCustomCategory,
-        handleAddAccount, () => { setIsNewAccountModalOpen(false); setNewAccount(EMPTY_ACCOUNT_FORM); setIsCustomCategory(false); setAccountStatus('new'); },
+      <PortfolioKpis totalDeposited={totalDeposited} totalRealValue={totalRealValue} monthlySnapshots={monthlySnapshots} />
+
+      {!isLoading && items.length > 0 && (
+        <MonthlyCloseBanner monthlySnapshots={monthlySnapshots} onClose={() => setIsCloseOpen(true)} />
       )}
 
-      {/* MODAL EDITAR */}
-      {editingAccount && renderAccountForm(
-        'edit', editForm,
-        handleEditTypeChange, handleEditCategoryChange, isEditCustomCategory,
-        handleEditAccount, () => setEditingAccount(null),
+      {/* Pestañas */}
+      {/* Subrayado activo con after: dentro del botón (sin -mb-px) para que nunca haya desborde vertical */}
+      <div className="border-b border-surface-border mb-4 overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar">
+        <nav className="flex gap-1 min-w-max">
+          {PORTFOLIO_TABS.map((tab) => {
+            const isActive = tab.key === activeTab.key;
+            return (
+              <button key={tab.key}
+                onClick={() => { setTab(tab.key); setFilter(''); }}
+                className={`relative px-3 md:px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:transition-colors ${
+                  isActive
+                    ? 'text-brand-green-light after:bg-brand-green-light'
+                    : 'text-text-secondary hover:text-white after:bg-transparent'
+                }`}>
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {isLoading ? (
+        <div className="p-12 text-center text-text-secondary">Cargando portafolio...</div>
+      ) : (
+        <>
+          <AccountsTable
+            items={visibleItems}
+            snapshotMap={snapshotMap}
+            monitorMap={monitorMap}
+            header={tableHeader}
+            showYearReturn={isSummary}
+            emptyMessage={items.length === 0 ? 'Sin cuentas registradas. Agrega tu primera cuenta.' : 'No hay cuentas con este filtro.'}
+            onEdit={(item) => setDrawerAccount(item)}
+            onDelete={(item) => void handleDelete(item)}
+          />
+          {isSummary && items.length > 0 && (
+            <div className="mt-4">
+              <DistributionChart items={items} />
+            </div>
+          )}
+        </>
+      )}
+
+      {drawerAccount !== undefined && (
+        <AccountDrawer
+          account={drawerAccount}
+          existingTags={tags}
+          onSaved={refetch}
+          onClose={() => setDrawerAccount(undefined)}
+        />
+      )}
+
+      {isCloseOpen && (
+        <MonthlyCloseDrawer
+          items={items}
+          monthlySnapshots={monthlySnapshots}
+          onSaved={refetch}
+          onClose={() => setIsCloseOpen(false)}
+        />
+      )}
+
+      {isResetOpen && (
+        <ResetModuleModal
+          title="¿Reiniciar portafolio?"
+          items={[
+            'Todas tus cuentas e inversiones',
+            'Todos sus movimientos (depósitos, retiros, gastos y transferencias)',
+            'Los cortes por cuenta y todos tus cierres mensuales',
+          ]}
+          isSubmitting={isResetting}
+          onConfirm={() => void handleReset()}
+          onClose={() => setIsResetOpen(false)}
+        />
       )}
     </div>
   );
