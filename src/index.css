@@ -49,8 +49,31 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Cursor de mano en todo lo clicable; en @layer base para que las utilidades (cursor-*) lo puedan sobrescribir */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
 .mono {
   font-family: var(--font-mono);
+}
+
+/* Scroll horizontal sin barra visible (pestañas en móvil) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* ── Glassmorphism system ── */

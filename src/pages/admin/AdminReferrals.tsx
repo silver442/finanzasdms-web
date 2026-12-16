@@ -118,7 +118,7 @@ export default function AdminReferrals() {
         {/* ── Header ── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-brand-violet-light flex items-center gap-3">
+            <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
               <TrendingUp size={30} />
               Tarjetas de Referidos
             </h1>

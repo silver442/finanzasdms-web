@@ -52,7 +52,7 @@ function BlockedScreen() {
           </div>
         </div>
 
-        <h1 className="text-2xl font-bold text-text-primary mb-3">Cuenta Bloqueada por Morosidad</h1>
+        <h1 className="text-2xl font-bold text-white mb-3">Cuenta Bloqueada por Morosidad</h1>
 
         <p className="text-text-secondary leading-relaxed mb-6">
           Tu cuenta ha sido bloqueada debido a pagos vencidos. Por favor, comunícate{' '}

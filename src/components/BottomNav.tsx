@@ -11,7 +11,7 @@ function getUserRole(): string | null {
   } catch { return null; }
 }
 
-const FIXED_PATHS = ['/dashboard', '/portfolio', '/monitor-cuentas'];
+const FIXED_PATHS = ['/dashboard', '/portfolio'];
 const MAX_DYNAMIC = 2;
 
 const itemCls = ({ isActive }: { isActive: boolean }) =>

@@ -93,6 +93,7 @@ function useCountUp(target: number, duration = 900): number {
   const [current, setCurrent] = useState(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (target === 0) { setCurrent(0); return; }
     const start = performance.now();
     let raf: number;
@@ -575,7 +576,7 @@ export default function Dashboard() {
   return (
     <div className="p-4 md:p-8 text-white font-sans max-w-7xl mx-auto">
 
-      <h1 className="text-3xl font-extrabold text-brand-green-light mb-6">Resumen Financiero</h1>
+      <h1 className="text-3xl font-extrabold text-white mb-6">Resumen Financiero</h1>
 
       {/* ── PANEL DINÁMICO ───────────────────────────────────────────────── */}
       <div className="flex items-center gap-4 mb-6">

@@ -9,7 +9,7 @@ export default function Contact() {
         </Link>
       </header>
       <main className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
-        <h1 className="text-3xl font-bold">Contacto</h1>
+        <h1 className="text-3xl font-bold text-white">Contacto</h1>
         <p className="text-text-secondary">Página en construcción.</p>
       </main>
     </div>

@@ -133,7 +133,7 @@ export default function AdminLoanLevels() {
     <div className="p-4 sm:p-8 text-white font-sans max-w-7xl mx-auto">
       <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-text-primary flex items-center gap-3">
+          <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
             <SlidersHorizontal size={32} className="text-brand-green-light" />
             Edición de Préstamos
           </h1>

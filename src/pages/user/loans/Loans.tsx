@@ -121,7 +121,7 @@ export default function Loans() {
       {/* Header */}
       <div className="flex flex-col md:flex-row items-start md:items-center gap-4 mb-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-brand-green-light flex items-center gap-3">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3">
             <Landmark size={32} />
             Préstamos y Pagos Fijos
           </h1>

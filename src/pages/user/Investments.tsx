@@ -42,7 +42,7 @@ export default function Investments() {
     <div className="p-4 sm:p-8 text-white font-sans max-w-7xl mx-auto space-y-5">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-extrabold text-text-primary flex items-center gap-3">
+        <h1 className="text-3xl font-extrabold text-white flex items-center gap-3">
           <TrendingUp size={32} className="text-brand-green-light" />
           Gana Dinero
         </h1>
