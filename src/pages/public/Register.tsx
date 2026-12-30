@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { CheckCircle, Eye, EyeOff, ArrowLeft, CheckCircle2 } from 'lucide-react';
@@ -9,17 +9,21 @@ import { useTurnstile } from '../../hooks/useTurnstile';
 
 const svgPattern = `<svg width="400" height="400" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots" x="40" y="40" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="2" fill="rgba(5, 150, 105, 0.15)"/></pattern></defs><rect width="400" height="400" fill="none"/><rect width="400" height="400" fill="url(#dots)"/></svg>`;
 
+const cleanCode = (value: string) => value.trim().toUpperCase().slice(0, 20);
+
 export default function Register() {
   const [isLoading, setIsLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
   const turnstile = useTurnstile();
+  const [searchParams] = useSearchParams();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    referralCode: cleanCode(searchParams.get('ref') ?? ''), // enlace de invitación /register?ref=CODIGO
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -39,12 +43,17 @@ export default function Register() {
     setIsLoading(true);
 
     try {
-      await axios.post(`${import.meta.env.VITE_API_URL}/auth/register`, {
+      const { data } = await axios.post<{ referralApplied?: boolean }>(`${import.meta.env.VITE_API_URL}/auth/register`, {
         name: formData.name,
         email: formData.email,
         password: formData.password,
         turnstileToken: turnstile.token,
+        ...(formData.referralCode && { referralCode: formData.referralCode }),
       });
+
+      if (formData.referralCode && data.referralApplied === false) {
+        toast.warning('Tu cuenta se creó, pero el código de referido no es válido y no se aplicó.');
+      }
 
       setRegistered(true);
     } catch (error) {
@@ -217,6 +226,22 @@ export default function Register() {
               </div>
             </div>
 
+            <div>
+              <label htmlFor="referral-code" className="block text-sm font-medium text-text-secondary mb-2">
+                Código de referido <span className="text-text-muted font-normal">(opcional)</span>
+              </label>
+              <input
+                id="referral-code"
+                type="text"
+                autoComplete="off"
+                maxLength={20}
+                placeholder="Ej. SILV-001"
+                value={formData.referralCode}
+                onChange={(e) => setFormData({ ...formData, referralCode: cleanCode(e.target.value) })}
+                className="w-full px-4 py-3 bg-surface-base border border-surface-border rounded-lg text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/50 transition-colors"
+              />
+            </div>
+
             <TurnstileWidget key={turnstile.widgetKey} onToken={turnstile.setToken} />
 
             <button
@@ -228,7 +253,7 @@ export default function Register() {
             </button>
           </form>
 
-          <GoogleAuthButton />
+          <GoogleAuthButton referralCode={formData.referralCode} />
 
           <div className="mt-8 pt-6 border-t border-surface-border">
             <p className="text-center text-sm text-text-muted">

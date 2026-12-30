@@ -150,7 +150,7 @@ export default function InvestorProfile() {
 
   return (
     <div className="w-full max-w-3xl flex flex-col gap-6">
-      <InvestorPageHeader icon={UserRound} title="Mi perfil" subtitle="Tus datos como inversionista" alias={profile.investorAlias} />
+      <InvestorPageHeader icon={UserRound} title="Datos de inversor" subtitle="Tus datos como inversionista" alias={profile.investorAlias} />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
         <fieldset className={sectionCls}>

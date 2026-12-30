@@ -13,6 +13,7 @@ import Contact from './pages/public/Contact';
 import ProtectedRoute from './components/ProtectedRoute';
 import InstallPwaBanner from './components/InstallPwaBanner';
 import PwaUpdatePrompt from './components/PwaUpdatePrompt';
+import AdminSupport from './pages/admin/support/AdminSupport';
 import Dashboard from './pages/user/Dashboard';
 import Profile from './pages/user/Profile';
 import ModuleStore from './pages/user/ModuleStore';
@@ -45,6 +46,7 @@ import AdminBanks from './pages/admin/AdminBanks';
 import AdminMigration from './pages/admin/AdminMigration';
 import AdminReferrals from './pages/admin/AdminReferrals';
 import AdminUsers from './pages/admin/AdminUsers';
+import AdminUserDetail from './pages/admin/AdminUserDetail';
 import AdminAuditLogs from './pages/admin/AdminAuditLogs';
 import AdminActiveLoans from './pages/admin/AdminActiveLoans';
 import AdminLoanLevels from './pages/admin/loan-levels/AdminLoanLevels';
@@ -145,7 +147,9 @@ function App() {
             <Route path="/admin/loans/:id" element={<AdminLoanDetail />} />
             <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/users/:id" element={<AdminUserDetail />} />
             <Route path="/admin/investor-applications" element={<AdminInvestorApplications />} />
+            <Route path="/admin/support" element={<AdminSupport />} />
           </Route>
           <Route element={<SuperAdminRoute />}>
             <Route path="/admin/active-loans" element={<AdminActiveLoans />} />

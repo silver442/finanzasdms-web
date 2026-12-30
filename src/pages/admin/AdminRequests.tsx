@@ -5,62 +5,17 @@ import { toast } from 'sonner';
 import LoanImageInput from '../../components/LoanImageInput';
 import { uploadLoanImage } from '../../utils/loanImage';
 import LoanFundingProgress from '../../components/loan-funding/LoanFundingProgress';
-import { summarizeFunding, type LoanFunding } from '../../components/loan-funding/fundingTypes';
+import { summarizeFunding } from '../../components/loan-funding/fundingTypes';
+import { FREQUENCY_LABEL, useLoanLevels } from '../../hooks/useLoanLevels';
+import { CLABE_BANK_CODES } from '../../utils/clabeBanks';
+import { isMexico } from '../../utils/country';
 import { isSuperAdminRole } from '../../utils/roles';
+import LoanRequestTabs from './LoanRequestTabs';
+import RiskAlertsBanner from './RiskAlertsBanner';
+import { termLabel, type AdminLoan } from './loanRequestTypes';
 import {
-  ShieldCheck, ShieldAlert, User, Phone, MapPin, Wallet,
-  CheckCircle2, XCircle, X, AlertTriangle, CreditCard, Banknote, Lock, Clock, Ban,
+  ShieldCheck, ShieldAlert, CheckCircle2, XCircle, X, AlertTriangle, Banknote, Lock, Clock, Ban,
 } from 'lucide-react';
-
-const CLABE_BANK_CODES: Record<string, string> = {
-  '002': 'Citibanamex', '006': 'Bancomext', '009': 'Banobras',
-  '012': 'BBVA', '014': 'Santander', '021': 'HSBC',
-  '030': 'Bajío', '036': 'Inbursa', '042': 'Mifel',
-  '044': 'ScotiaBank', '058': 'Banregio', '059': 'Invex',
-  '062': 'Afirme', '072': 'Banorte', '127': 'Azteca',
-  '128': 'Autofin', '130': 'Compartamos', '132': 'Multiva',
-  '133': 'Actinver', '134': 'Walmart', '137': 'Bancoppel',
-  '138': 'ABC Capital', '141': 'Volkswagen', '143': 'CIBanco',
-  '147': 'Bankaool', '600': 'Monexcb', '601': 'GBM',
-  '610': 'HEY BANCO', '616': 'Fideam', '621': 'Actinver CB',
-  '646': 'STP', '706': 'Arcus', '722': 'Mercado Pago',
-  '723': 'Cuenca', '728': 'SPIN by OXXO',
-};
-
-interface LoanUser {
-  id: string;
-  email: string;
-  name?: string;
-  phone?: string;
-  income?: string | number;
-  expenses?: string | number;
-  housingStatus?: string;
-  state?: string;
-  country?: string;
-  currentRate?: string | number;
-  creditLimit?: string | number;
-  level?: string;
-  familyCode?: string | null;
-}
-
-type LoanStatus =
-  | 'REQUESTED' | 'ACTIVE' | 'PAID' | 'DEFAULTED' | 'REJECTED' | 'CANCELADO'
-  | 'ESPERANDO_CONFIRMACION' | 'PENDIENTE_TRANSFERIR' | 'CANCELADO_POR_ADMIN';
-
-interface AdminLoan {
-  id: string;
-  concept: string;
-  amount: string | number;
-  termQuantity: number;
-  termUnit: string;
-  interestRate?: string | number;
-  startDate: string;
-  status?: LoanStatus;
-  referralCode?: string;
-  disbursementAccount?: string;
-  user: LoanUser;
-  fundings?: LoanFunding[];
-}
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -91,6 +46,7 @@ function pct(v?: string | number) {
 export default function AdminRequests() {
   const { id: adminId, role } = useMemo(() => getStoredUser(), []);
   const isSuperAdmin = isSuperAdminRole(role);
+  const { levels } = useLoanLevels();
 
   const [loans, setLoans] = useState<AdminLoan[]>([]);
   const [pendingTransfer, setPendingTransfer] = useState<AdminLoan[]>([]);
@@ -148,20 +104,20 @@ export default function AdminRequests() {
 
   // Categoría de edición de la solicitud en el modal de aprobación.
   const approveCategory = useMemo(() => {
-    if (!approveTarget) return { isFamiliar: false, isReferido: false, canEdit: false, maxAmount: null as number | null, minRate: null as number | null, label: '' };
+    if (!approveTarget) return { isFamiliar: false, isPromo: false, canEdit: false, maxAmount: null as number | null, minRate: null as number | null, label: '' };
     const isFamiliar = !!approveTarget.user.familyCode;
-    const isReferido = !!approveTarget.referralCode && !isFamiliar;
+    const isPromo = !!approveTarget.referralCode && !isFamiliar;
     const maxAmount = isFamiliar
       ? Number(approveTarget.user.creditLimit ?? 0) * 3
-      : isReferido ? Number(approveTarget.amount) * 2 : null;
-    const minRate = isFamiliar ? 30 : isReferido ? 40 : null;
+      : isPromo ? Number(approveTarget.amount) * 2 : null;
+    const minRate = isFamiliar ? 30 : isPromo ? 40 : null;
     return {
       isFamiliar,
-      isReferido,
-      canEdit: isFamiliar || isReferido,
+      isPromo,
+      canEdit: isFamiliar || isPromo,
       maxAmount,
       minRate,
-      label: isFamiliar ? 'familiares' : 'referidos',
+      label: isFamiliar ? 'familiares' : 'código promocional',
     };
   }, [approveTarget]);
 
@@ -277,13 +233,6 @@ export default function AdminRequests() {
   };
 
   const cancelBtnCls = 'flex items-center justify-center gap-2 bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white hover:border-red-500 px-4 py-2.5 rounded-xl font-bold transition-all';
-
-  const capacity = (loan: AdminLoan) => {
-    const income = Number(loan.user.income ?? 0);
-    const expenses = Number(loan.user.expenses ?? 0);
-    const free = income - expenses;
-    return { income, expenses, free };
-  };
 
   const inputCls = 'w-full bg-surface-base border border-surface-border text-white rounded-lg px-4 py-2 focus:outline-none focus:border-brand-green transition-colors';
 
@@ -436,24 +385,25 @@ export default function AdminRequests() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           {loans.map(loan => {
             const isOwnLoan = loan.user.id === adminId;
-            const { income, expenses, free } = capacity(loan);
-            const totalFlat = Number(loan.amount) + Number(loan.amount) * (Number(loan.user.currentRate ?? 50) / 100);
-            const monthlyEst = loan.termQuantity > 0 ? totalFlat / loan.termQuantity : 0;
-            const canAfford = free >= monthlyEst;
+            const canApprove = isMexico(loan.user.country);
 
             return (
               <div key={loan.id} className="bg-surface-card border border-surface-border rounded-2xl shadow-xl overflow-hidden flex flex-col">
 
                 {/* Card header */}
-                <div className="p-5 border-b border-surface-border bg-surface-base/40 flex justify-between items-start">
-                  <div>
-                    <h2 className="text-lg font-bold text-white mb-0.5">{loan.concept}</h2>
+                <div className="p-5 border-b border-surface-border bg-surface-base/40 flex justify-between items-start gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold text-white mb-0.5 break-words">{loan.concept}</h2>
                     <p className="text-sm text-text-secondary">
-                      {fmt(loan.amount)} · {loan.termQuantity} {loan.termUnit === 'SEMANAS' ? 'semanas' : 'meses'}
+                      {fmt(loan.amount)} · {termLabel(loan)} · {FREQUENCY_LABEL[loan.paymentFrequency ?? 'MENSUAL']}
+                    </p>
+                    <p className="text-sm text-text-secondary mt-1 break-words">
+                      {loan.user.name && <><span className="text-white font-semibold">{loan.user.name}</span> · </>}
+                      {loan.user.email}
                     </p>
                     {loan.referralCode && (
                       <span className="text-xs text-brand-green-light font-mono mt-1 inline-block">
-                        Ref: {loan.referralCode}
+                        Promo: {loan.referralCode}
                       </span>
                     )}
                   </div>
@@ -469,115 +419,21 @@ export default function AdminRequests() {
                   </div>
                 </div>
 
-                {/* KYC body */}
-                <div className="p-5 grid grid-cols-1 gap-4 flex-1">
+                <RiskAlertsBanner alerts={loan.riskAlerts} />
 
-                  {/* Usuario */}
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
-                      <User size={16} className="text-text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">Usuario</p>
-                      <p className="text-white font-semibold">{loan.user.name ?? '—'}</p>
-                      <p className="text-text-secondary text-sm">{loan.user.email}</p>
-                    </div>
-                  </div>
-
-                  {/* Contacto y ubicación */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
-                        <Phone size={16} className="text-text-primary" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">Teléfono</p>
-                        <p className="text-white">{loan.user.phone ?? '—'}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
-                        <MapPin size={16} className="text-text-primary" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">Ubicación · Vivienda</p>
-                        <p className="text-white">
-                          {loan.user.state ?? '—'}, {loan.user.country ?? '—'}
-                        </p>
-                        <p className="text-text-secondary text-sm">{loan.user.housingStatus ?? '—'}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Capacidad de pago */}
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
-                      <Wallet size={16} className="text-text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-xs text-text-muted font-semibold uppercase tracking-wider mb-2">Capacidad de Pago</p>
-                      <div className="grid grid-cols-3 gap-2 text-sm">
-                        <div className="bg-surface-base rounded-lg p-2 text-center">
-                          <p className="text-text-muted text-xs mb-0.5">Ingresos</p>
-                          <p className="text-brand-green-light font-bold">{income > 0 ? fmt(income) : '—'}</p>
-                        </div>
-                        <div className="bg-surface-base rounded-lg p-2 text-center">
-                          <p className="text-text-muted text-xs mb-0.5">Gastos</p>
-                          <p className="text-red-400 font-bold">{expenses > 0 ? fmt(expenses) : '—'}</p>
-                        </div>
-                        <div className={`rounded-lg p-2 text-center ${canAfford && free > 0 ? 'bg-brand-green/10' : 'bg-red-500/10'}`}>
-                          <p className="text-text-muted text-xs mb-0.5">Libre</p>
-                          <p className={`font-bold ${canAfford && free > 0 ? 'text-brand-green-light' : 'text-red-400'}`}>
-                            {free !== 0 ? fmt(free) : '—'}
-                          </p>
-                        </div>
-                      </div>
-                      {income > 0 && (
-                        <div className={`mt-2 flex items-center gap-1.5 text-xs ${canAfford ? 'text-brand-green-light' : 'text-red-400'}`}>
-                          {canAfford
-                            ? <><CheckCircle2 size={12} /> Cuota estimada {fmt(monthlyEst)}/mes — dentro de capacidad</>
-                            : <><AlertTriangle size={12} /> Cuota estimada {fmt(monthlyEst)}/mes — supera capacidad</>
-                          }
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Límite y tasa */}
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div className="bg-surface-base rounded-lg p-3">
-                      <p className="text-text-muted text-xs mb-0.5">Límite Global del Usuario</p>
-                      <p className="text-white font-bold">{fmt(loan.user.creditLimit ?? 0)}</p>
-                    </div>
-                    <div className="bg-surface-base rounded-lg p-3">
-                      <p className="text-text-muted text-xs mb-0.5">Tasa Personalizada</p>
-                      <p className="text-white font-bold">{pct(loan.interestRate ?? 0)}</p>
-                      <p className="text-text-muted text-xs mt-0.5">Sugerida: {pct(loan.user.currentRate)}</p>
-                    </div>
-                  </div>
-
-                  {/* CLABE de depósito */}
-                  {loan.disbursementAccount && loan.disbursementAccount.length > 0 && (
-                    <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0">
-                        <CreditCard size={16} className="text-text-primary" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-text-muted font-semibold uppercase tracking-wider">CLABE de Depósito</p>
-                        <p className="font-mono text-white text-sm">{loan.disbursementAccount}</p>
-                        {CLABE_BANK_CODES[loan.disbursementAccount.slice(0, 3)] && (
-                          <p className="text-brand-green-light text-xs mt-0.5">
-                            {CLABE_BANK_CODES[loan.disbursementAccount.slice(0, 3)]}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <LoanRequestTabs
+                  loan={loan}
+                  levelName={levels.find(l => l.level === loan.user.level)?.name ?? loan.user.level ?? '—'}
+                />
 
                 {/* Actions */}
-                <div className="p-5 border-t border-surface-border flex gap-3">
+                <div className="p-5 border-t border-surface-border flex flex-wrap gap-3">
+                  {!canApprove && (
+                    <div role="alert" className="w-full flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-2.5">
+                      <AlertTriangle size={15} className="text-red-400 shrink-0" />
+                      <span className="text-red-400 text-xs font-semibold">Solo se aprueban solicitudes de México</span>
+                    </div>
+                  )}
                   {isOwnLoan ? (
                     <div className="flex-1 flex items-center gap-2 bg-brand-violet/10 border border-brand-violet/30 rounded-xl px-4 py-2.5">
                       <ShieldAlert size={15} className="text-brand-violet shrink-0" />
@@ -596,7 +452,9 @@ export default function AdminRequests() {
                       </button>
                       <button
                         onClick={() => openApprove(loan)}
-                        className="flex-1 flex items-center justify-center gap-2 bg-brand-green hover:bg-brand-green-light text-white px-4 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20"
+                        disabled={!canApprove}
+                        title={canApprove ? undefined : 'Solo se aprueban solicitudes de México'}
+                        className="flex-1 flex items-center justify-center gap-2 bg-brand-green hover:bg-brand-green-light text-white px-4 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-brand-green/20 disabled:opacity-40 disabled:hover:bg-brand-green disabled:shadow-none"
                       >
                         <CheckCircle2 size={18} />
                         Aprobar
@@ -654,12 +512,12 @@ export default function AdminRequests() {
                 <div className="bg-brand-green/10 border border-brand-green/20 rounded-lg px-3 py-2 text-xs text-brand-green-light">
                   {approveCategory.isFamiliar
                     ? `Familiar: capital hasta ${fmt(approveCategory.maxAmount ?? 0)}, tasa mínima 30%.`
-                    : `Referido: capital hasta ${fmt(approveCategory.maxAmount ?? 0)} (2× original), tasa mínima 40%.`}
+                    : `Código promocional: capital hasta ${fmt(approveCategory.maxAmount ?? 0)} (2× original), tasa mínima 40%.`}
                 </div>
               ) : (
                 <div className="flex items-center gap-2 bg-surface-elevated/40 border border-surface-border rounded-lg px-3 py-2 text-xs text-text-primary">
                   <Lock size={13} className="shrink-0" />
-                  Usuario sin referido ni familiar: condiciones bloqueadas. Solo puedes aprobar o rechazar.
+                  Sin código promocional ni trato familiar: condiciones bloqueadas. Solo puedes aprobar o rechazar.
                 </div>
               )}
 
@@ -710,7 +568,7 @@ export default function AdminRequests() {
                   </label>
                   <input
                     type="text"
-                    value={`${approveTarget.termQuantity} ${approveTarget.termUnit === 'SEMANAS' ? 'semanas' : 'meses'}`}
+                    value={termLabel(approveTarget)}
                     className={`${inputCls} opacity-60 cursor-not-allowed`}
                     readOnly
                   />

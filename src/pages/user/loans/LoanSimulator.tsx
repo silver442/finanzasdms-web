@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Calculator, TrendingUp, HelpCircle } from 'lucide-react';
+import { ArrowLeft, Calculator, TrendingUp } from 'lucide-react';
+import InfoTooltip from '../../../components/InfoTooltip';
+import { FREQUENCY_LABEL, useLoanLevels } from '../../../hooks/useLoanLevels';
 
 const DEFAULT_CREDIT_LIMIT = 1000;
 const DEFAULT_RATE = 50;
@@ -14,24 +16,9 @@ const FREQ_CONFIG: Record<Frequency, { periodsPerMonth: number; dayStep: number;
   Semanal:   { periodsPerMonth: 4, dayStep: 7,  label: 'semanal'   },
 };
 
-function getAvailableFrequencies(level: string): Frequency[] {
-  if (level === 'NOVATO_1') return ['Semanal'];
-  if (level === 'NOVATO_2' || level === 'NOVATO_3') return ['Semanal', 'Quincenal'];
-  return ['Semanal', 'Quincenal', 'Mensual'];
-}
+const ALL_FREQUENCIES: Frequency[] = ['Semanal', 'Quincenal', 'Mensual'];
 
 const TOOLTIP_LEVEL_TEXT = 'Tu límite y tasa están determinados por tu nivel actual. Sube de nivel realizando tus pagos puntualmente.';
-
-function InfoTooltip({ text }: { text: string }) {
-  return (
-    <span className="relative inline-flex group ml-1 align-middle">
-      <HelpCircle size={13} className="text-text-muted group-hover:text-text-primary cursor-help transition-colors" />
-      <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-56 bg-surface-elevated border border-surface-border text-text-200 text-xs rounded-lg px-3 py-2 leading-snug shadow-xl z-50 pointer-events-none text-center">
-        {text}
-      </span>
-    </span>
-  );
-}
 
 function getUserDefaults() {
   try {
@@ -62,6 +49,29 @@ function calcMonthly(amount: number, flatRate: number, months: number): number {
   return (amount + amount * (flatRate / 100) * timeFactor) / months;
 }
 
+interface ScheduleRow {
+  number: number;
+  dueDate: Date;
+  amountDue: number;
+  remainingBalance: number;
+}
+
+function buildSchedule(total: number, periods: number, freq: Frequency): ScheduleRow[] {
+  if (total <= 0 || periods <= 0) return [];
+  const today = new Date();
+  const amountDue = total / periods;
+  return Array.from({ length: periods }, (_, i) => {
+    let dueDate: Date;
+    if (freq === 'Mensual') {
+      dueDate = new Date(today.getFullYear(), today.getMonth() + i + 1, today.getDate());
+    } else {
+      dueDate = new Date(today);
+      dueDate.setDate(dueDate.getDate() + (i + 1) * FREQ_CONFIG[freq].dayStep);
+    }
+    return { number: i + 1, dueDate, amountDue, remainingBalance: Math.max(0, total - amountDue * (i + 1)) };
+  });
+}
+
 const inputCls =
   'w-full bg-surface-base border border-surface-border text-white rounded-lg px-4 py-2.5 focus:outline-none focus:border-brand-green transition-colors placeholder-slate-600';
 
@@ -69,14 +79,15 @@ export default function LoanSimulator() {
   const navigate = useNavigate();
   const { creditLimit, currentRate } = useMemo(() => getUserDefaults(), []);
   const userLevel = useMemo(() => getUserLevel(), []);
-  const availableFreqs = useMemo(() => getAvailableFrequencies(userLevel), [userLevel]);
+  const { levels } = useLoanLevels();
+  const availableFreqs: Frequency[] =
+    levels.find((l) => l.level === userLevel)?.frequencies.map((f) => FREQUENCY_LABEL[f]) ?? ALL_FREQUENCIES;
 
   const [amount, setAmount] = useState('');
   const [months, setMonths] = useState('12');
-  const [freq, setFreq] = useState<Frequency>(() => {
-    const freqs = getAvailableFrequencies(getUserLevel());
-    return freqs[freqs.length - 1];
-  });
+  const [chosenFreq, setChosenFreq] = useState<Frequency | null>(null);
+  // Por defecto, la más espaciada que permite su nivel
+  const freq = chosenFreq && availableFreqs.includes(chosenFreq) ? chosenFreq : availableFreqs[availableFreqs.length - 1];
 
   const amountN = parseFloat(amount) || 0;
   const monthsN = parseInt(months, 10) || 0;
@@ -92,25 +103,11 @@ export default function LoanSimulator() {
   const fmtDate = (d: Date) =>
     d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
 
-  const { periodsPerMonth, dayStep } = FREQ_CONFIG[freq];
+  const { periodsPerMonth } = FREQ_CONFIG[freq];
   const periodPayment = monthly / periodsPerMonth;
   const totalPeriods = monthsN * periodsPerMonth;
 
-  const rows = useMemo(() => {
-    if (amountN <= 0 || monthsN <= 0 || monthly <= 0) return [];
-    const today = new Date();
-    return Array.from({ length: totalPeriods }, (_, i) => {
-      let dueDate: Date;
-      if (freq === 'Mensual') {
-        dueDate = new Date(today.getFullYear(), today.getMonth() + i + 1, today.getDate());
-      } else {
-        dueDate = new Date(today);
-        dueDate.setDate(dueDate.getDate() + (i + 1) * dayStep);
-      }
-      const remainingBalance = Math.max(0, total - periodPayment * (i + 1));
-      return { number: i + 1, dueDate, amountDue: periodPayment, remainingBalance };
-    });
-  }, [amountN, monthsN, monthly, total, freq, totalPeriods, periodPayment, dayStep]);
+  const rows = buildSchedule(total, amountN > 0 ? totalPeriods : 0, freq);
 
   return (
     <div className="p-8 text-white font-sans">
@@ -178,7 +175,7 @@ export default function LoanSimulator() {
             <label className="block text-sm text-text-primary font-medium mb-1.5">Frecuencia de Pago</label>
             <select
               value={freq}
-              onChange={e => setFreq(e.target.value as Frequency)}
+              onChange={e => setChosenFreq(e.target.value as Frequency)}
               className={`${inputCls} cursor-pointer`}
             >
               {availableFreqs.map(f => (

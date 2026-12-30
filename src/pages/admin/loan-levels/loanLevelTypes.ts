@@ -21,18 +21,9 @@ export const FREQUENCIES: { value: PaymentFrequency; label: string }[] = [
   { value: 'MENSUAL', label: 'Mensual' },
 ];
 
-// Valores del enum UserLevel con su nombre sugerido (cada uno admite una sola fila)
-export const USER_LEVELS: { value: string; label: string }[] = [
-  { value: 'NOVATO_1', label: 'Novato I' },
-  { value: 'NOVATO_2', label: 'Novato II' },
-  { value: 'NOVATO_3', label: 'Novato III' },
-  { value: 'CUMPLIDOR_1', label: 'Cumplidor I' },
-  { value: 'CUMPLIDOR_2', label: 'Cumplidor II' },
-  { value: 'CUMPLIDOR_3', label: 'Cumplidor III' },
-  { value: 'SOCIO_1', label: 'Socio I' },
-  { value: 'SOCIO_2', label: 'Socio II' },
-  { value: 'ELITE', label: 'Élite' },
-];
+// Mismas reglas que CreateLoanLevelDto y LEVEL_POINTS_STEP en el backend
+export const LEVEL_CODE_PATTERN = '[A-Z][A-Z0-9]*(_[A-Z0-9]+)*';
+export const LEVEL_POINTS_STEP = 50;
 
 export const API = import.meta.env.VITE_API_URL;
 

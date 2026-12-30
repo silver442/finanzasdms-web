@@ -221,12 +221,12 @@ function WithdrawPanel({ available, pending }: { available: number; pending: Wal
           <p className="text-text-muted text-sm flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Cargando cuenta...</p>
         ) : bank === null ? (
           <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 text-sm text-amber-300">
-            Aún no registras una cuenta para recibir. <Link to="/investor/profile" className="font-bold underline hover:text-amber-200">Agrégala en Mi perfil</Link> para poder retirar.
+            Aún no registras una cuenta para recibir. <Link to="/investor/profile" className="font-bold underline hover:text-amber-200">Agrégala en Datos de inversor</Link> para poder retirar.
           </div>
         ) : (
           <>
             <BankCard bank={bank} />
-            <Link to="/investor/profile" className="text-sm text-text-secondary hover:text-brand-green-light self-start">Cambiar cuenta en Mi perfil →</Link>
+            <Link to="/investor/profile" className="text-sm text-text-secondary hover:text-brand-green-light self-start">Cambiar cuenta en Datos de inversor →</Link>
           </>
         )}
       </section>

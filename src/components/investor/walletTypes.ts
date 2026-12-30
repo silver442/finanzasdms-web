@@ -148,7 +148,9 @@ export interface CalendarPayment {
   dueDate: string;
   principal: number;
   netInterest: number;
+  commission: number; // de Cashi; ya descontada de netInterest
   total: number;
+  payoutStatus: 'PENDING' | 'PARTIAL' | 'PAID'; // estado del reparto, no del pago del cliente
   receivedAmount: number;
 }
 
@@ -157,6 +159,7 @@ export interface CalendarDay {
   payments: CalendarPayment[];
   totalPrincipal: number;
   totalNetInterest: number;
+  totalCommission: number;
   total: number;
 }
 
@@ -164,7 +167,7 @@ export interface InvestorCalendar {
   month: number;
   year: number;
   days: CalendarDay[];
-  monthTotal: { principal: number; netInterest: number; total: number; received: number; pending: number; paymentsCount: number };
+  monthTotal: { principal: number; netInterest: number; commission: number; total: number; received: number; pending: number; paymentsCount: number };
 }
 
 export const WALLET_TX_LABELS: Record<WalletTxType, string> = {
@@ -194,12 +197,6 @@ export const termLabel = (quantity: number, unit: 'SEMANAS' | 'MESES') =>
   `${quantity} ${unit === 'SEMANAS' ? (quantity === 1 ? 'semana' : 'semanas') : quantity === 1 ? 'mes' : 'meses'}`;
 
 export const shortId = (id: string) => id.slice(0, 8).toUpperCase();
-
-export const LEVEL_LABELS: Record<string, string> = {
-  NOVATO_1: 'Novato I', NOVATO_2: 'Novato II', NOVATO_3: 'Novato III',
-  CUMPLIDOR_1: 'Cumplidor I', CUMPLIDOR_2: 'Cumplidor II', CUMPLIDOR_3: 'Cumplidor III',
-  SOCIO_1: 'Socio I', SOCIO_2: 'Socio II', ELITE: 'Élite',
-};
 
 // Avisa a la barra lateral y a las vistas abiertas que cambió el saldo
 export const WALLET_UPDATED_EVENT = 'wallet-updated';

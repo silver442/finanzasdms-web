@@ -5,7 +5,8 @@ import {
   AlertTriangle, ArrowLeft, CalendarCheck, ChevronDown, History, Home, Loader2, MapPin, TrendingUp, UserRound, Wallet,
 } from 'lucide-react';
 import { API, FREQUENCY_LABELS, LOAN_STATUS_LABELS, authHeaders, fmt, fmtDate } from '../../components/investor/investorTypes';
-import { LEVEL_LABELS, shortId, termLabel, type MarketplaceDetail } from '../../components/investor/walletTypes';
+import { useLoanLevels } from '../../hooks/useLoanLevels';
+import { shortId, termLabel, type MarketplaceDetail } from '../../components/investor/walletTypes';
 import { ProgressBar, RatingBadge, cardCls, inputCls, labelCls, primaryBtnCls } from '../../components/investor/investorUi';
 import { fundAmountError, fundFromWallet } from '../../components/investor/fundFromWallet';
 import { useWallet } from '../../hooks/useWallet';
@@ -112,6 +113,7 @@ export default function InvestorLendDetail() {
   const [detail, setDetail] = useState<MarketplaceDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [showTable, setShowTable] = useState(false);
+  const { levels } = useLoanLevels();
 
   const fetchDetail = useCallback(async () => {
     try {
@@ -122,6 +124,7 @@ export default function InvestorLendDetail() {
     }
   }, [id]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchDetail(); }, [fetchDetail]);
 
   const back = (
@@ -165,7 +168,7 @@ export default function InvestorLendDetail() {
         {/* ── Izquierda: préstamo y fondeo ── */}
         <section className={`${cardCls} p-5 sm:p-6 flex flex-col gap-5`}>
           <div className="space-y-2">
-            <Row label="Nivel" value={<span className="font-semibold">{LEVEL_LABELS[borrower.level] ?? borrower.level}</span>} />
+            <Row label="Nivel" value={<span className="font-semibold">{levels.find((l) => l.level === borrower.level)?.name ?? borrower.level}</span>} />
             <Row label="Tasa" value={<>{loan.interestRate}%{loan.rateIsEstimated && <span className="text-text-muted"> (estimada)</span>}</>} />
             <Row label="Monto" value={fmt(loan.amount)} />
             <Row label="Plazo" value={`${termLabel(loan.termQuantity, loan.termUnit)} · ${FREQUENCY_LABELS[loan.paymentFrequency] ?? loan.paymentFrequency}`} />
