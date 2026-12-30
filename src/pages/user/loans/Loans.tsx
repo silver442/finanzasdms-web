@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import LevelProgressCard from '../../../components/LevelProgressCard';
+import LevelsTable from '../../../components/LevelsTable';
+import ReferralCard from '../../../components/ReferralCard';
+import { useLoanLevels } from '../../../hooks/useLoanLevels';
 import { toast } from 'sonner';
 import {
   Landmark, Plus, Calculator, Ban, AlertCircle, ChevronRight,
@@ -78,7 +81,8 @@ const formatDate = (iso: string) =>
 
 export default function Loans() {
   const navigate = useNavigate();
-  const { level, points } = useMemo(() => getUserProfile(), []);
+  const [{ level, points }, setProfile] = useState(getUserProfile);
+  const { levels } = useLoanLevels();
 
   const [loans, setLoans] = useState<Loan[]>([]);
   // Momento en que llegaron los préstamos: referencia para ocultar rechazados/cancelados de más de 24 h
@@ -100,6 +104,13 @@ export default function Loans() {
     axios.get<{ available: boolean }>(`${API}/loans/capacity`, { headers: authHeaders() })
       .then(({ data }) => setSlotsAvailable(data.available))
       .catch(() => { /* no crítico */ });
+  }, []);
+
+  // userSync avisa cuando cambian el nivel o los puntos (pago validado, premio por referido)
+  useEffect(() => {
+    const refresh = () => setProfile(getUserProfile());
+    window.addEventListener('user-flags-updated', refresh);
+    return () => window.removeEventListener('user-flags-updated', refresh);
   }, []);
 
   const personalLimitReached = useMemo(
@@ -263,6 +274,11 @@ export default function Loans() {
           })}
         </div>
       )}
+
+      <div className="mt-8 space-y-5">
+        <ReferralCard />
+        <LevelsTable levels={levels} currentLevel={level} />
+      </div>
     </div>
   );
 }

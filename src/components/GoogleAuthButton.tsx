@@ -3,7 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 
-export default function GoogleAuthButton() {
+interface GoogleAuthButtonProps {
+  referralCode?: string; // solo cuenta si la cuenta se crea con este inicio de sesión
+}
+
+export default function GoogleAuthButton({ referralCode }: GoogleAuthButtonProps) {
   const navigate = useNavigate();
 
   const handleSuccess = async ({ credential }: CredentialResponse) => {
@@ -13,14 +17,17 @@ export default function GoogleAuthButton() {
     }
 
     try {
-      const response = await axios.post(`${import.meta.env.VITE_API_URL}/auth/google`, { credential });
+      const response = await axios.post(`${import.meta.env.VITE_API_URL}/auth/google`, {
+        credential,
+        ...(referralCode && { referralCode }),
+      });
 
       localStorage.setItem('token', response.data.access_token);
       localStorage.setItem('user', JSON.stringify(response.data.user));
 
       toast.success('¡Bienvenido!');
       navigate('/dashboard');
-    } catch (error: any) {
+    } catch (error: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
       const message = error?.response?.data?.message ?? 'No se pudo iniciar sesión con Google';
       toast.error(Array.isArray(message) ? message[0] : message);
     }

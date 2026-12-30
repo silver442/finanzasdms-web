@@ -34,14 +34,15 @@ export default function LevelOverview({ level, points, creditLimit, currentRate,
   const isSelf = viewer === 'self';
   const currentIdx = levels.findIndex((l) => l.level === level);
   const current = levels[currentIdx] ?? levels[0];
-  const isElite = level === 'ELITE';
-  const isMaxAuto = level === 'SOCIO_2';
-  const next = !isElite ? levels[currentIdx + 1] ?? null : null;
+  const above = levels.slice(currentIdx + 1);
+  const isManual = !current.autoPromote; // asignado por el SUPER_ADMIN (ej. Élite): no avanza por puntos
+  const next = isManual ? null : above.find((l) => l.autoPromote) ?? null;
+  const nextManual = above.find((l) => !l.autoPromote) ?? null;
 
   // Progreso hacia el siguiente nivel
   const pointsInRange = (next?.minPoints ?? current.minPoints) - current.minPoints;
   const pointsGained = points - current.minPoints;
-  const pct = isElite ? 100 : pointsInRange > 0 ? Math.min(100, Math.max(0, (pointsGained / pointsInRange) * 100)) : 100;
+  const pct = isManual ? 100 : pointsInRange > 0 ? Math.min(100, Math.max(0, (pointsGained / pointsInRange) * 100)) : 100;
   const pointsNeeded = next ? Math.max(0, next.minPoints - points) : 0;
 
   return (
@@ -56,8 +57,8 @@ export default function LevelOverview({ level, points, creditLimit, currentRate,
             <div>
               <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold mb-0.5">Nivel Actual</p>
               <h2 className={`text-2xl font-extrabold ${getLevelColor(level)}`}>{current.name}</h2>
-              {isElite && <p className="text-xs text-purple-400/70 mt-0.5">Nivel máximo — acceso exclusivo</p>}
-              {isMaxAuto && <p className="text-xs text-brand-violet/70 mt-0.5">Nivel tope automático — promoción ELITE manual</p>}
+              {isManual && <p className="text-xs text-purple-400/70 mt-0.5">{above.length === 0 ? 'Nivel máximo — acceso exclusivo' : 'Nivel exclusivo — asignación manual'}</p>}
+              {!isManual && !next && <p className="text-xs text-brand-violet/70 mt-0.5">Nivel tope automático{nextManual && ' — los siguientes se asignan manualmente'}</p>}
             </div>
           </div>
           <div className="text-right">
@@ -70,23 +71,21 @@ export default function LevelOverview({ level, points, creditLimit, currentRate,
         {/* Barra de progreso */}
         <div className="mt-6">
           <div className="flex justify-between text-xs text-text-secondary mb-2">
-            <span>{current.name} — {current.minPoints} pts</span>
-            {next && !isMaxAuto
+            <span>{current.name}{!isManual && <> — {current.minPoints} pts</>}</span>
+            {next
               ? <span>{next.name} — {next.minPoints} pts</span>
-              : isElite
-                ? <span className="text-purple-400">Nivel máximo alcanzado</span>
-                : <span className="text-brand-violet flex items-center gap-1"><Lock size={10} /> ELITE — Promoción manual</span>}
+              : isManual
+                ? <span className="text-purple-400">{above.length === 0 ? 'Nivel máximo alcanzado' : 'Nivel exclusivo'}</span>
+                : nextManual && <span className="text-brand-violet flex items-center gap-1"><Lock size={10} /> {nextManual.name} — Promoción manual</span>}
           </div>
           <div className="w-full bg-surface-card rounded-full h-3 overflow-hidden border border-surface-border">
             <div className={`${getLevelBar(level)} h-3 rounded-full transition-all duration-700`} style={{ width: `${pct}%` }} />
           </div>
-          {!isElite && (
+          {!isManual && (
             <p className="text-xs text-text-secondary mt-2 text-center">
-              {isMaxAuto
-                ? isSelf
-                  ? 'Has alcanzado el máximo automático. Habla con el administrador para ser promovido a Élite.'
-                  : 'Alcanzó el máximo automático. Solo un admin puede promoverlo a Élite.'
-                : <><strong className={getLevelColor(level)}>{pointsNeeded} puntos</strong> más para llegar a <strong className="text-white">{next?.name}</strong></>}
+              {!next
+                ? `${isSelf ? 'Has alcanzado' : 'Alcanzó'} el máximo automático.${nextManual ? (isSelf ? ` Habla con el administrador para ser promovido a ${nextManual.name}.` : ` Solo un SUPER_ADMIN puede promover a ${nextManual.name}.`) : ''}`
+                : <><strong className={getLevelColor(level)}>{pointsNeeded} puntos</strong> más para llegar a <strong className="text-white">{next.name}</strong></>}
             </p>
           )}
         </div>
@@ -115,7 +114,7 @@ export default function LevelOverview({ level, points, creditLimit, currentRate,
       </div>
 
       {/* ── Beneficios del siguiente nivel ── */}
-      {next && !isElite && (
+      {next && (
         <div className="bg-surface-card border border-surface-border rounded-2xl p-5 mb-6">
           <div className="flex items-center gap-2 mb-4">
             <ChevronRight size={16} className="text-text-secondary" />

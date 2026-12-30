@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Fragment, useState, useMemo } from 'react';
+import { Fragment, useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -10,6 +10,11 @@ import {
 } from 'lucide-react';
 import { FREQUENCY_LABEL, useLoanLevels } from '../../../hooks/useLoanLevels';
 import { useCollectionSettings } from '../../../hooks/useCollectionSettings';
+import { CLABE_BANK_CODES } from '../../../utils/clabeBanks';
+import {
+  COUNTRIES, HOUSING_OPTIONS, MARITAL_OPTIONS, MAX_AGE, MAX_MONTHLY_AMOUNT, MIN_AGE,
+  ageError as getAgeError, monthlyAmountError, stateLabelFor, stateOptionsFor, type SavedProfile,
+} from '../../../utils/profileOptions';
 
 type Frequency = 'Semanal' | 'Quincenal' | 'Mensual';
 
@@ -32,21 +37,6 @@ function InfoTooltip({ text }: { text: string }) {
   );
 }
 
-const CLABE_BANK_CODES: Record<string, string> = {
-  '002': 'Citibanamex', '006': 'Bancomext', '009': 'Banobras',
-  '012': 'BBVA', '014': 'Santander', '021': 'HSBC',
-  '030': 'Bajío', '036': 'Inbursa', '042': 'Mifel',
-  '044': 'ScotiaBank', '058': 'Banregio', '059': 'Invex',
-  '062': 'Afirme', '072': 'Banorte', '127': 'Azteca',
-  '128': 'Autofin', '130': 'Compartamos', '132': 'Multiva',
-  '133': 'Actinver', '134': 'Walmart', '137': 'Bancoppel',
-  '138': 'ABC Capital', '141': 'Volkswagen', '143': 'CIBanco',
-  '147': 'Bankaool', '600': 'Monexcb', '601': 'GBM',
-  '610': 'HEY BANCO', '616': 'Fideam', '621': 'Actinver CB',
-  '646': 'STP', '706': 'Arcus', '722': 'Mercado Pago',
-  '723': 'Cuenca', '728': 'SPIN by OXXO',
-};
-
 const API = import.meta.env.VITE_API_URL;
 const DEFAULT_CREDIT_LIMIT = 1000;
 const DEFAULT_RATE = 50;
@@ -54,29 +44,9 @@ const DEFAULT_RATE = 50;
 const TERM_CHOICES = [1, 2, 3, 6, 9, 12, 18, 24];
 const FAMILY_MAX_TERM = 24;
 const DEFAULT_TERM = 6;
-const HOUSING_OPTIONS = ['Propia', 'Rentada', 'Familiar'];
+const DEFAULT_HOUSING = 'Rentada';
 const WHATSAPP_URL = `https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER}?text=Verificaci%C3%B3n+de+identidad+Cashi`;
 
-const MEXICO_STATES = [
-  'Aguascalientes', 'Baja California', 'Baja California Sur', 'Campeche',
-  'Chiapas', 'Chihuahua', 'Ciudad de México', 'Coahuila de Zaragoza',
-  'Colima', 'Durango', 'Estado de México', 'Guanajuato', 'Guerrero',
-  'Hidalgo', 'Jalisco', 'Michoacán de Ocampo', 'Morelos', 'Nayarit',
-  'Nuevo León', 'Oaxaca', 'Puebla', 'Querétaro', 'Quintana Roo',
-  'San Luis Potosí', 'Sinaloa', 'Sonora', 'Tabasco', 'Tamaulipas',
-  'Tlaxcala', 'Veracruz de Ignacio de la Llave', 'Yucatán', 'Zacatecas',
-];
-
-const COLOMBIA_DEPARTMENTS = [
-  'Amazonas', 'Antioquia', 'Arauca', 'Atlántico', 'Bogotá D.C.', 'Bolívar',
-  'Boyacá', 'Caldas', 'Caquetá', 'Casanare', 'Cauca', 'Cesar', 'Chocó',
-  'Córdoba', 'Cundinamarca', 'Guainía', 'Guaviare', 'Huila', 'La Guajira',
-  'Magdalena', 'Meta', 'Nariño', 'Norte de Santander', 'Putumayo', 'Quindío',
-  'Risaralda', 'San Andrés y Providencia', 'Santander', 'Sucre', 'Tolima',
-  'Valle del Cauca', 'Vaupés', 'Vichada',
-];
-
-const COUNTRIES = ['México', 'Colombia', 'Otro'];
 const STEP_LABELS = ['Datos del Préstamo', 'Información Personal', 'Resumen Final'];
 
 // La mora (días de gracia y monto diario) la configura el SUPER_ADMIN
@@ -412,7 +382,12 @@ export default function LoanRequest() {
     phone: '',
     income: '',
     expenses: '',
-    housingStatus: 'Rentada',
+    housingStatus: DEFAULT_HOUSING,
+    age: '',
+    maritalStatus: '',
+    employer: '',
+    jobTitle: '',
+    hasCreditCard: '' as '' | 'si' | 'no',
     country: '',
     state: '',
     referralCode: '',
@@ -424,6 +399,37 @@ export default function LoanRequest() {
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+
+  // Prellena el paso 2 con el perfil guardado, sin pisar lo que el usuario ya haya escrito
+  useEffect(() => {
+    let active = true;
+    axios
+      .get<SavedProfile>(`${API}/users/me`, { headers: authHeaders() })
+      .then(({ data }) => {
+        if (!active) return;
+        const country = data.country && COUNTRIES.includes(data.country) ? data.country : '';
+        const text = (v: string | number | null | undefined) => (v == null ? '' : String(v));
+        setForm(f => ({
+          ...f,
+          phone: f.phone || text(data.phone),
+          income: f.income || text(data.income),
+          expenses: f.expenses || text(data.expenses),
+          housingStatus: f.housingStatus === DEFAULT_HOUSING && data.housingStatus && HOUSING_OPTIONS.includes(data.housingStatus)
+            ? data.housingStatus
+            : f.housingStatus,
+          country: f.country || country,
+          state: f.country ? f.state : country ? text(data.state) : '',
+          age: f.age || text(data.age),
+          maritalStatus: f.maritalStatus || text(data.maritalStatus),
+          employer: f.employer || text(data.employer),
+          jobTitle: f.jobTitle || text(data.jobTitle),
+          disbursementAccount: f.disbursementAccount || text(data.clabe),
+          hasCreditCard: f.hasCreditCard || (data.hasCreditCard == null ? '' : data.hasCreditCard ? 'si' : 'no'),
+        }));
+      })
+      .catch(() => { /* sin perfil guardado: el formulario queda vacío */ });
+    return () => { active = false; };
+  }, []);
 
   // ── Derived financial values ──────────────────────────────────────────────
   const amountN = parseFloat(form.amount) || 0;
@@ -468,7 +474,16 @@ export default function LoanRequest() {
   const step1Valid = form.concept.trim().length > 0 && amountN > 0 && !isOverLimit && termN > 0 && termN <= maxTerm;
   const phoneValid = /^\d{10}$/.test(form.phone);
   const clabeValid = form.disbursementAccount.length === 18;
-  const step2Valid = phoneValid && parseFloat(form.income) > 0 && parseFloat(form.expenses) > 0 && clabeValid;
+  const incomeError = monthlyAmountError(form.income);
+  const expensesError = monthlyAmountError(form.expenses);
+  const ageN = Number(form.age);
+  const ageError = getAgeError(form.age);
+  const step2Valid = phoneValid && clabeValid
+    && form.income !== '' && !incomeError
+    && form.expenses !== '' && !expensesError
+    && form.age !== '' && !ageError
+    && form.maritalStatus !== '' && form.jobTitle.trim() !== '' && form.hasCreditCard !== ''
+    && form.country !== '' && form.state.trim() !== '';
   const isSubmitEnabled = acceptTerms && acceptPrivacy && !isSubmitting;
 
   const detectedBank = form.disbursementAccount.length >= 3
@@ -476,15 +491,8 @@ export default function LoanRequest() {
     : null;
 
   // ── Location helpers ──────────────────────────────────────────────────────
-  const stateOptions =
-    form.country === 'México' ? MEXICO_STATES :
-    form.country === 'Colombia' ? COLOMBIA_DEPARTMENTS :
-    null;
-
-  const stateLabel =
-    form.country === 'Colombia' ? 'Departamento' :
-    form.country === 'Otro' ? 'Estado / Región' :
-    'Estado';
+  const stateOptions = stateOptionsFor(form.country);
+  const stateLabel = stateLabelFor(form.country);
 
   const statePlaceholder =
     form.country === 'Colombia' ? 'Selecciona tu departamento' :
@@ -507,8 +515,8 @@ export default function LoanRequest() {
       toast.error('Completa correctamente el concepto, monto y plazo');
       return;
     }
-    if (!form.phone.trim() || isNaN(income) || income <= 0 || isNaN(expenses) || expenses <= 0) {
-      toast.error('Completa el teléfono, ingresos y gastos');
+    if (!step2Valid) {
+      toast.error('Revisa tu información personal');
       return;
     }
     if (isOverLimit) {
@@ -529,6 +537,11 @@ export default function LoanRequest() {
           income,
           expenses,
           housingStatus: form.housingStatus,
+          age: ageN,
+          maritalStatus: form.maritalStatus,
+          employer: form.employer.trim() || undefined,
+          jobTitle: form.jobTitle.trim(),
+          hasCreditCard: form.hasCreditCard === 'si',
           state: form.state,
           country: form.country,
           referralCode: form.referralCode || undefined,
@@ -730,11 +743,14 @@ export default function LoanRequest() {
                       <input
                         type="number"
                         value={form.income}
-                        onChange={e => setForm(f => ({ ...f, income: e.target.value }))}
-                        className={inputCls}
+                        onChange={e => setForm(f => ({ ...f, income: e.target.value.replace('-', '') }))}
+                        onKeyDown={e => { if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
+                        className={`${inputCls} ${incomeError ? 'border-red-500 focus:border-red-500' : ''}`}
                         placeholder="0.00"
-                        min="0"
+                        min={0}
+                        max={MAX_MONTHLY_AMOUNT}
                       />
+                      {incomeError && <p className="text-xs text-red-400 mt-1">{incomeError}</p>}
                     </div>
                   </div>
 
@@ -746,11 +762,14 @@ export default function LoanRequest() {
                       <input
                         type="number"
                         value={form.expenses}
-                        onChange={e => setForm(f => ({ ...f, expenses: e.target.value }))}
-                        className={inputCls}
+                        onChange={e => setForm(f => ({ ...f, expenses: e.target.value.replace('-', '') }))}
+                        onKeyDown={e => { if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
+                        className={`${inputCls} ${expensesError ? 'border-red-500 focus:border-red-500' : ''}`}
                         placeholder="0.00"
-                        min="0"
+                        min={0}
+                        max={MAX_MONTHLY_AMOUNT}
                       />
+                      {expensesError && <p className="text-xs text-red-400 mt-1">{expensesError}</p>}
                     </div>
                     <div>
                       <label className="block text-sm text-text-primary font-medium mb-1.5">Estado de Vivienda</label>
@@ -762,6 +781,91 @@ export default function LoanRequest() {
                         {HOUSING_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
                       </select>
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Perfil personal y laboral (se guarda para futuras solicitudes) */}
+              <div>
+                <p className={sectionHeader}>Perfil Personal y Laboral</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="loan-age" className="block text-sm text-text-primary font-medium mb-1.5">
+                      Edad <span className="text-red-400">*</span>
+                    </label>
+                    <input
+                      id="loan-age"
+                      type="number"
+                      value={form.age}
+                      onChange={e => {
+                        const val = e.target.value.replace(/\D/g, '').slice(0, 3);
+                        setForm(f => ({ ...f, age: val }));
+                      }}
+                      className={`${inputCls} ${ageError ? 'border-red-500 focus:border-red-500' : ''}`}
+                      placeholder="18"
+                      min={MIN_AGE}
+                      max={MAX_AGE}
+                      step={1}
+                      inputMode="numeric"
+                    />
+                    {ageError && <p className="text-xs text-red-400 mt-1">{ageError}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="loan-marital" className="block text-sm text-text-primary font-medium mb-1.5">
+                      Estado Civil <span className="text-red-400">*</span>
+                    </label>
+                    <select
+                      id="loan-marital"
+                      value={form.maritalStatus}
+                      onChange={e => setForm(f => ({ ...f, maritalStatus: e.target.value }))}
+                      className={`${inputCls} cursor-pointer`}
+                    >
+                      <option value="">Selecciona</option>
+                      {MARITAL_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="loan-employer" className="block text-sm text-text-primary font-medium mb-1.5">
+                      Empresa donde trabaja <span className="text-text-muted font-normal">(opcional)</span>
+                    </label>
+                    <input
+                      id="loan-employer"
+                      type="text"
+                      value={form.employer}
+                      onChange={e => setForm(f => ({ ...f, employer: e.target.value }))}
+                      className={inputCls}
+                      placeholder="Nombre de la empresa"
+                      maxLength={120}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="loan-job" className="block text-sm text-text-primary font-medium mb-1.5">
+                      Puesto / Ocupación <span className="text-red-400">*</span>
+                    </label>
+                    <input
+                      id="loan-job"
+                      type="text"
+                      value={form.jobTitle}
+                      onChange={e => setForm(f => ({ ...f, jobTitle: e.target.value }))}
+                      className={inputCls}
+                      placeholder="Ej. Vendedor, estudiante"
+                      maxLength={120}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="loan-card" className="block text-sm text-text-primary font-medium mb-1.5">
+                      ¿Maneja tarjeta de crédito? <span className="text-red-400">*</span>
+                    </label>
+                    <select
+                      id="loan-card"
+                      value={form.hasCreditCard}
+                      onChange={e => setForm(f => ({ ...f, hasCreditCard: e.target.value as '' | 'si' | 'no' }))}
+                      className={`${inputCls} cursor-pointer`}
+                    >
+                      <option value="">Selecciona</option>
+                      <option value="si">Sí</option>
+                      <option value="no">No</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -812,7 +916,7 @@ export default function LoanRequest() {
                 <p className={sectionHeader}>Ubicación</p>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm text-text-primary font-medium mb-1.5">País</label>
+                    <label className="block text-sm text-text-primary font-medium mb-1.5">País <span className="text-red-400">*</span></label>
                     <select
                       value={form.country}
                       onChange={e => handleCountryChange(e.target.value)}
@@ -823,7 +927,7 @@ export default function LoanRequest() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm text-text-primary font-medium mb-1.5">{stateLabel}</label>
+                    <label className="block text-sm text-text-primary font-medium mb-1.5">{stateLabel} <span className="text-red-400">*</span></label>
                     {!form.country ? (
                       <input
                         type="text"

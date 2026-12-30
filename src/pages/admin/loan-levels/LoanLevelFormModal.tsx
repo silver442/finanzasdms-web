@@ -3,14 +3,13 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, SlidersHorizontal, X } from 'lucide-react';
 import {
-  API, FREQUENCIES, USER_LEVELS, authHeaders,
+  API, FREQUENCIES, LEVEL_CODE_PATTERN, LEVEL_POINTS_STEP, authHeaders,
   type LoanLevel, type PaymentFrequency,
 } from './loanLevelTypes';
 
 interface LoanLevelFormModalProps {
   level: LoanLevel | null;      // null = alta
-  availableLevels: string[];    // valores de UserLevel aún sin fila (solo alta)
-  nextOrder: number;
+  levels: LoanLevel[];          // niveles existentes, ordenados
   onClose: () => void;
   onSaved: () => void;
 }
@@ -31,7 +30,15 @@ interface FormState {
 const inputCls = 'w-full bg-surface-base border border-surface-border text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-green transition-colors';
 const labelCls = 'block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-1';
 
-function toForm(level: LoanLevel | null, availableLevels: string[], nextOrder: number): FormState {
+// Lugar que le toca en la escalera: tras el último nivel automático con menos puntos; los manuales, al final
+function suggestOrder(levels: LoanLevel[], minPoints: string, autoPromote: boolean): string {
+  const last = levels.reduce((max, l) => Math.max(max, l.order), 0) + 1;
+  if (!autoPromote || minPoints === '') return String(last);
+  const below = levels.filter((l) => l.autoPromote && l.minPoints <= Number(minPoints));
+  return String(below.reduce((max, l) => Math.max(max, l.order), 0) + 1);
+}
+
+function toForm(level: LoanLevel | null, levels: LoanLevel[]): FormState {
   if (level) {
     return {
       level: level.level,
@@ -46,14 +53,12 @@ function toForm(level: LoanLevel | null, availableLevels: string[], nextOrder: n
       isActive: level.isActive,
     };
   }
-  const first = availableLevels[0] ?? '';
   return {
-    level: first,
-    name: USER_LEVELS.find((l) => l.value === first)?.label ?? '',
+    level: '', name: '',
     minPoints: '', maxAmount: '', interestRate: '', term: '',
-    order: String(nextOrder),
+    order: suggestOrder(levels, '', true),
     frequencies: FREQUENCIES.map((f) => f.value),
-    autoPromote: first !== 'ELITE',
+    autoPromote: true,
     isActive: true,
   };
 }
@@ -73,22 +78,25 @@ function toPayload(f: FormState) {
 }
 
 // [SUPER_ADMIN] Alta (POST /loan-levels) o edición (PATCH /loan-levels/:id) de un nivel
-export default function LoanLevelFormModal({ level, availableLevels, nextOrder, onClose, onSaved }: LoanLevelFormModalProps) {
+export default function LoanLevelFormModal({ level, levels, onClose, onSaved }: LoanLevelFormModalProps) {
   const isEdit = level !== null;
-  const [initial] = useState(() => toForm(level, availableLevels, nextOrder));
+  const [initial] = useState(() => toForm(level, levels));
   const [form, setForm] = useState(initial);
+  // En el alta, el orden sigue a los puntos hasta que se escribe uno a mano
+  const [isOrderManual, setIsOrderManual] = useState(isEdit);
   const [isSaving, setIsSaving] = useState(false);
 
-  const set = (key: 'name' | 'minPoints' | 'maxAmount' | 'interestRate' | 'term' | 'order') =>
+  const set = (key: 'name' | 'maxAmount' | 'interestRate' | 'term') =>
     (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const pickLevel = (value: string) =>
-    setForm((f) => ({
-      ...f,
-      level: value,
-      name: USER_LEVELS.find((l) => l.value === value)?.label ?? f.name,
-      autoPromote: value !== 'ELITE',
-    }));
+  const setPlacement = (changes: Partial<Pick<FormState, 'minPoints' | 'autoPromote'>>) =>
+    setForm((f) => {
+      const next = { ...f, ...changes };
+      return isOrderManual ? next : { ...next, order: suggestOrder(levels, next.minPoints, next.autoPromote) };
+    });
+
+  const isDuplicated = !isEdit && levels.some((l) => l.level === form.level);
+  const displaced = isEdit ? undefined : levels.find((l) => l.order === Number(form.order));
 
   const toggleFrequency = (value: PaymentFrequency) =>
     setForm((f) => ({
@@ -100,6 +108,7 @@ export default function LoanLevelFormModal({ level, availableLevels, nextOrder, 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isDuplicated) { toast.error(`El código ${form.level} ya existe`); return; }
     if (form.frequencies.length === 0) { toast.error('Selecciona al menos una frecuencia de pago'); return; }
 
     const payload = toPayload(form);
@@ -148,13 +157,22 @@ export default function LoanLevelFormModal({ level, availableLevels, nextOrder, 
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="lvl-level" className={labelCls}>Nivel</label>
+            <label htmlFor="lvl-level" className={labelCls}>Código</label>
             {isEdit ? (
               <p id="lvl-level" className="font-mono text-sm text-text-primary py-2">{level.level}</p>
             ) : (
-              <select id="lvl-level" value={form.level} onChange={(e) => pickLevel(e.target.value)} className={inputCls}>
-                {availableLevels.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
+              <>
+                <input
+                  id="lvl-level" required minLength={2} maxLength={30} autoComplete="off" placeholder="NOVATO_4"
+                  pattern={LEVEL_CODE_PATTERN} title="Letras sin acento, números y guion bajo. Ej. NOVATO_4"
+                  value={form.level} aria-invalid={isDuplicated} aria-describedby="lvl-level-hint"
+                  onChange={(e) => { const value = e.target.value.toUpperCase().replace(/\s+/g, '_'); setForm((f) => ({ ...f, level: value })); }}
+                  className={`${inputCls} font-mono`}
+                />
+                <p id="lvl-level-hint" className={`text-xs mt-1 ${isDuplicated ? 'text-red-400' : 'text-text-muted'}`}>
+                  {isDuplicated ? 'Este código ya existe' : 'No se puede cambiar después. NOVATO_ limita a 1 préstamo a la vez.'}
+                </p>
+              </>
             )}
           </div>
           <div>
@@ -163,7 +181,8 @@ export default function LoanLevelFormModal({ level, availableLevels, nextOrder, 
           </div>
           <div>
             <label htmlFor="lvl-points" className={labelCls}>Puntos requeridos</label>
-            <input id="lvl-points" type="number" required min="0" step="1" value={form.minPoints} onChange={set('minPoints')} className={inputCls} />
+            <input id="lvl-points" type="number" required min="0" step={form.autoPromote ? LEVEL_POINTS_STEP : 1} value={form.minPoints} onChange={(e) => setPlacement({ minPoints: e.target.value })} className={inputCls} />
+            {form.autoPromote && <p className="text-xs text-text-muted mt-1">De {LEVEL_POINTS_STEP} en {LEVEL_POINTS_STEP}: 0, 100, 150, 200…</p>}
           </div>
           <div>
             <label htmlFor="lvl-amount" className={labelCls}>Límite (MXN)</label>
@@ -179,7 +198,8 @@ export default function LoanLevelFormModal({ level, availableLevels, nextOrder, 
           </div>
           <div>
             <label htmlFor="lvl-order" className={labelCls}>Orden</label>
-            <input id="lvl-order" type="number" required min="0" step="1" value={form.order} onChange={set('order')} className={inputCls} />
+            <input id="lvl-order" type="number" required min="0" step="1" value={form.order} onChange={(e) => { setIsOrderManual(true); setForm((f) => ({ ...f, order: e.target.value })); }} className={inputCls} />
+            {displaced && <p className="text-xs text-text-muted mt-1">Tomará el lugar de {displaced.name}; los siguientes se recorren.</p>}
           </div>
         </div>
 
@@ -204,7 +224,7 @@ export default function LoanLevelFormModal({ level, availableLevels, nextOrder, 
 
         <div className="mt-4 space-y-2">
           <label className="flex items-center gap-3 text-sm text-text-primary cursor-pointer">
-            <input type="checkbox" checked={form.autoPromote} onChange={(e) => setForm((f) => ({ ...f, autoPromote: e.target.checked }))} className="accent-brand-green w-4 h-4" />
+            <input type="checkbox" checked={form.autoPromote} onChange={(e) => setPlacement({ autoPromote: e.target.checked })} className="accent-brand-green w-4 h-4" />
             Se alcanza automáticamente por puntos
             <span className="text-text-muted text-xs">(desmarcado = solo promoción manual)</span>
           </label>

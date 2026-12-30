@@ -195,12 +195,6 @@ export const termLabel = (quantity: number, unit: 'SEMANAS' | 'MESES') =>
 
 export const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
-export const LEVEL_LABELS: Record<string, string> = {
-  NOVATO_1: 'Novato I', NOVATO_2: 'Novato II', NOVATO_3: 'Novato III',
-  CUMPLIDOR_1: 'Cumplidor I', CUMPLIDOR_2: 'Cumplidor II', CUMPLIDOR_3: 'Cumplidor III',
-  SOCIO_1: 'Socio I', SOCIO_2: 'Socio II', ELITE: 'Élite',
-};
-
 // Avisa a la barra lateral y a las vistas abiertas que cambió el saldo
 export const WALLET_UPDATED_EVENT = 'wallet-updated';
 export const notifyWalletUpdated = () => window.dispatchEvent(new Event(WALLET_UPDATED_EVENT));

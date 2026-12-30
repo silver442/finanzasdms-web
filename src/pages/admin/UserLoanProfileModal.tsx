@@ -13,7 +13,7 @@ export interface ProfileUser {
   currentRate: string | number;
   isBlocked: boolean;
   familyCode?: string | null;
-  referralCode?: string | null;
+  promoCode?: string | null;
 }
 
 interface UserLoanProfileModalProps {
@@ -55,9 +55,9 @@ export default function UserLoanProfileModal({ user, levels, onClose }: UserLoan
               ? <><CheckCircle2 size={13} className="text-brand-green-light" /> Trato familiar</>
               : <><XCircle size={13} className="text-text-muted" /> Sin trato familiar</>}
           </span>
-          {user.referralCode && (
+          {user.promoCode && (
             <span className="inline-flex items-center gap-1.5 bg-brand-green/10 border border-brand-green/30 text-brand-green-light px-2 py-1 rounded-full font-mono">
-              <Tag size={12} /> {user.referralCode}
+              <Tag size={12} /> {user.promoCode}
             </span>
           )}
         </div>

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import {
   Users, X, Tag, CheckCircle2, XCircle, Lock, Unlock, ShieldCheck, ShieldOff,
 } from 'lucide-react';
+import AssignLevelModal from './AssignLevelModal';
 import UserLoanProfileModal from './UserLoanProfileModal';
 import { useLoanLevels } from '../../hooks/useLoanLevels';
 
@@ -19,7 +20,7 @@ interface AppUser {
   currentRate: string | number;
   isBlocked: boolean;
   familyCode?: string | null;
-  referralCode?: string | null;
+  promoCode?: string | null;
 }
 
 const API = import.meta.env.VITE_API_URL;
@@ -28,17 +29,11 @@ function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('token')}` };
 }
 
-const LEVEL_LABELS: Record<string, string> = {
-  NOVATO_1: 'Novato I', NOVATO_2: 'Novato II', NOVATO_3: 'Novato III',
-  CUMPLIDOR_1: 'Cumplidor I', CUMPLIDOR_2: 'Cumplidor II', CUMPLIDOR_3: 'Cumplidor III',
-  SOCIO_1: 'Socio I', SOCIO_2: 'Socio II', ELITE: 'Élite',
-};
-
 function levelColor(level: string) {
   if (level.startsWith('NOVATO'))    return 'bg-sky-500/10 text-sky-400 border-sky-500/30';
   if (level.startsWith('CUMPLIDOR')) return 'bg-brand-green/10 text-brand-green-light border-brand-green/30';
   if (level.startsWith('SOCIO'))     return 'bg-brand-violet/10 text-brand-violet border-brand-violet/30';
-  if (level === 'ELITE')             return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
+  if (level.startsWith('ELITE'))     return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
   return 'bg-surface-elevated/50 text-text-primary border-surface-border';
 }
 
@@ -80,6 +75,7 @@ export default function AdminUsers() {
   const [editTarget, setEditTarget] = useState<AppUser | null>(null);
   // Perfil de préstamos al hacer clic en una fila
   const [profileTarget, setProfileTarget] = useState<AppUser | null>(null);
+  const [levelTarget, setLevelTarget] = useState<AppUser | null>(null);
   const { levels } = useLoanLevels(true);
   const [selectedCode, setSelectedCode] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
@@ -103,7 +99,7 @@ export default function AdminUsers() {
 
   const openEdit = (user: AppUser) => {
     setEditTarget(user);
-    setSelectedCode(user.referralCode ?? '');
+    setSelectedCode(user.promoCode ?? '');
   };
 
   const handleSave = async () => {
@@ -117,12 +113,12 @@ export default function AdminUsers() {
         { headers: authHeaders() },
       );
       setUsers(prev => prev.map(u =>
-        u.id === editTarget.id ? { ...u, referralCode: selectedCode || null } : u
+        u.id === editTarget.id ? { ...u, promoCode: selectedCode || null } : u
       ));
       toast.success(
         selectedCode
           ? `Código "${selectedCode}" asignado a ${editTarget.name ?? editTarget.email}`
-          : `Código de referido removido de ${editTarget.name ?? editTarget.email}`
+          : `Código promocional removido de ${editTarget.name ?? editTarget.email}`
       );
       setEditTarget(null);
     } catch (e: any) {
@@ -193,7 +189,7 @@ export default function AdminUsers() {
           <Users size={32} />
           Gestión de Usuarios
         </h1>
-        <p className="text-text-secondary mt-2">Asigna códigos de referido a usuarios de confianza</p>
+        <p className="text-text-secondary mt-2">Asigna códigos promocionales, niveles y accesos</p>
       </div>
 
       {/* Search + filtro de rol (solo SUPER_ADMIN) */}
@@ -230,14 +226,14 @@ export default function AdminUsers() {
           <p>No se encontraron usuarios.</p>
         </div>
       ) : (
-        <div className="bg-surface-card border border-surface-border rounded-2xl overflow-hidden">
+        <div className="bg-surface-card border border-surface-border rounded-2xl overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-surface-border bg-surface-base/40">
                 <th className="text-left px-5 py-3 text-text-secondary font-semibold">Usuario</th>
                 <th className="text-left px-5 py-3 text-text-secondary font-semibold">Nivel</th>
                 <th className="text-center px-5 py-3 text-text-secondary font-semibold">Familiar</th>
-                <th className="text-left px-5 py-3 text-text-secondary font-semibold">Código Referido</th>
+                <th className="text-left px-5 py-3 text-text-secondary font-semibold">Código Promocional</th>
                 <th className="text-center px-5 py-3 text-text-secondary font-semibold">Estado</th>
                 {isSuperAdmin && <th className="text-center px-5 py-3 text-text-secondary font-semibold">Acción</th>}
               </tr>
@@ -271,8 +267,8 @@ export default function AdminUsers() {
 
                   {/* Nivel */}
                   <td className="px-5 py-4">
-                    <span className={`text-xs px-2 py-0.5 rounded border font-semibold ${levelColor(user.level)}`}>
-                      {LEVEL_LABELS[user.level] ?? user.level}
+                    <span className={`text-xs px-2 py-0.5 rounded border font-semibold whitespace-nowrap ${levelColor(user.level)}`}>
+                      {levels.find((l) => l.level === user.level)?.name ?? user.level}
                     </span>
                   </td>
 
@@ -284,13 +280,13 @@ export default function AdminUsers() {
                     }
                   </td>
 
-                  {/* Código Referido */}
+                  {/* Código promocional */}
                   <td className="px-5 py-4">
-                    {user.referralCode
+                    {user.promoCode
                       ? (
                         <span className="inline-flex items-center gap-1.5 bg-brand-green/10 border border-brand-green/30 text-brand-green-light text-xs px-2.5 py-1 rounded-lg font-mono font-semibold">
                           <Tag size={11} />
-                          {user.referralCode}
+                          {user.promoCode}
                         </span>
                       )
                       : <span className="text-text-muted text-xs">Sin asignar</span>
@@ -307,12 +303,18 @@ export default function AdminUsers() {
                   {/* Acción (solo SUPER_ADMIN) — no abre el perfil */}
                   {isSuperAdmin && (
                     <td className="px-5 py-4 text-center cursor-default" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex flex-wrap items-center justify-center gap-2 max-w-52 whitespace-nowrap">
                         <button
                           onClick={() => openEdit(user)}
                           className="bg-brand-violet/10 hover:bg-brand-violet text-brand-violet hover:text-white border border-brand-violet/30 hover:border-brand-violet px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
                         >
-                          {user.referralCode ? 'Cambiar' : 'Asignar'}
+                          Código
+                        </button>
+                        <button
+                          onClick={() => setLevelTarget(user)}
+                          className="bg-brand-green/10 hover:bg-brand-green text-brand-green-light hover:text-white border border-brand-green/30 px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                        >
+                          Nivel
                         </button>
                         {!isSelf && user.role !== 'SUPER_ADMIN' && (
                           <button
@@ -348,6 +350,18 @@ export default function AdminUsers() {
 
       {profileTarget && (
         <UserLoanProfileModal user={profileTarget} levels={levels} onClose={() => setProfileTarget(null)} />
+      )}
+
+      {levelTarget && (
+        <AssignLevelModal
+          user={levelTarget}
+          levels={levels}
+          onClose={() => setLevelTarget(null)}
+          onAssigned={({ level, creditLimit, currentRate }) => {
+            setUsers(prev => prev.map(u => (u.id === levelTarget.id ? { ...u, level, creditLimit, currentRate } : u)));
+            setLevelTarget(null);
+          }}
+        />
       )}
 
       {/* Modal confirmar cambio de rol (SUPER_ADMIN) */}
@@ -394,7 +408,7 @@ export default function AdminUsers() {
             <div className="flex justify-between items-center p-6 border-b border-surface-border">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Tag size={18} className="text-brand-violet" />
-                Asignar Código de Referido
+                Asignar Código Promocional
               </h3>
               <button onClick={() => setEditTarget(null)} className="text-text-secondary hover:text-white">
                 <X size={20} />
@@ -420,18 +434,10 @@ export default function AdminUsers() {
                   className={inputCls}
                 />
                 <p className="text-xs text-text-muted mt-1">
-                  Escribe cualquier código de confianza. Al solicitar préstamo se aplicará automáticamente.
+                  Da 50% de descuento en Premium Cripto. No es el código con el que el usuario invita a sus amigos.
                 </p>
               </div>
 
-              {selectedCode && (
-                <div className="bg-brand-green/10 border border-brand-green/20 rounded-xl p-3 text-sm flex items-center gap-2">
-                  <Tag size={14} className="text-brand-green-light shrink-0" />
-                  <p className="text-text-primary">
-                    Al solicitar su próximo préstamo, el código <strong className="text-brand-green-light font-mono">{selectedCode}</strong> se aplicará automáticamente.
-                  </p>
-                </div>
-              )}
             </div>
 
             <div className="p-6 border-t border-surface-border flex gap-3 justify-end">

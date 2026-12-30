@@ -13,6 +13,7 @@ import Contact from './pages/public/Contact';
 import ProtectedRoute from './components/ProtectedRoute';
 import InstallPwaBanner from './components/InstallPwaBanner';
 import PwaUpdatePrompt from './components/PwaUpdatePrompt';
+import AdminSupport from './pages/admin/support/AdminSupport';
 import Dashboard from './pages/user/Dashboard';
 import Profile from './pages/user/Profile';
 import ModuleStore from './pages/user/ModuleStore';
@@ -146,6 +147,7 @@ function App() {
             <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/investor-applications" element={<AdminInvestorApplications />} />
+            <Route path="/admin/support" element={<AdminSupport />} />
           </Route>
           <Route element={<SuperAdminRoute />}>
             <Route path="/admin/active-loans" element={<AdminActiveLoans />} />

@@ -12,7 +12,7 @@ function getLevelVisual(level: string): {
   if (level.startsWith('NOVATO'))    return { Icon: Zap,    color: 'text-slate-400',         bar: 'bg-slate-400',   glow: ''                                       };
   if (level.startsWith('CUMPLIDOR')) return { Icon: Shield, color: 'text-brand-green-light', bar: 'bg-brand-green', glow: 'shadow-[0_0_8px_rgba(16,185,129,0.4)]'  };
   if (level.startsWith('SOCIO'))     return { Icon: Star,   color: 'text-cyan-400',          bar: 'bg-cyan-500',    glow: 'shadow-[0_0_8px_rgba(34,211,238,0.4)]'  };
-  if (level === 'ELITE')             return { Icon: Crown,  color: 'text-amber-400',         bar: 'bg-amber-400',   glow: 'shadow-[0_0_8px_rgba(251,191,36,0.5)]'  };
+  if (level.startsWith('ELITE'))     return { Icon: Crown,  color: 'text-amber-400',         bar: 'bg-amber-400',   glow: 'shadow-[0_0_8px_rgba(251,191,36,0.5)]'  };
   return { Icon: Zap, color: 'text-slate-400', bar: 'bg-slate-400', glow: '' };
 }
 
@@ -35,10 +35,11 @@ export default function LevelProgressCard({ level, points, className = '' }: Lev
 
   const currentIdx = levels.findIndex((l) => l.level === level);
   const current    = levels[currentIdx];
-  const isElite    = level === 'ELITE';
-  const next       = !isElite && currentIdx >= 0 ? levels[currentIdx + 1] ?? null : null;
+  // Los niveles manuales no se alcanzan por puntos: el siguiente siempre es uno automático
+  const next       = current?.autoPromote ? levels.slice(currentIdx + 1).find((l) => l.autoPromote) ?? null : null;
+  const isTop      = !!current && !next;
 
-  const pct = isElite
+  const pct = isTop
     ? 100
     : current && next
       ? Math.min(100, Math.max(0, Math.round(
@@ -76,8 +77,8 @@ export default function LevelProgressCard({ level, points, className = '' }: Lev
 
       {/* Siguiente nivel + porcentaje */}
       <div className="flex items-center justify-between gap-3 text-[10px] leading-none">
-        {isElite ? (
-          <span className="font-bold text-amber-400">Nivel máximo</span>
+        {isTop ? (
+          <span className="font-bold text-amber-400">{current.autoPromote ? 'Tope por puntos' : 'Nivel exclusivo'}</span>
         ) : next && remaining > 0 ? (
           <span className="text-text-muted truncate">
             {remaining.toLocaleString('es-MX')} para {next.name}
