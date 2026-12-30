@@ -78,5 +78,5 @@ export const investorModules: { name: string; path: string; icon: React.ElementT
   { name: 'Mis préstamos',   path: '/investor/loans',     icon: Briefcase      },
   { name: 'Mis movimientos', path: '/investor/movements', icon: ArrowLeftRight },
   { name: 'Calendario',      path: '/investor/calendar',  icon: CalendarDays   },
-  { name: 'Mi perfil',       path: '/investor/profile',   icon: UserRound      },
+  { name: 'Datos de inversor', path: '/investor/profile',   icon: UserRound      },
 ];

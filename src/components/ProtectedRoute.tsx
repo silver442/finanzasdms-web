@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { PhoneCall, AlertTriangle, Menu, LogOut } from 'lucide-react';
+import { PhoneCall, AlertTriangle, Menu, LogOut, UserRound } from 'lucide-react';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
 import DomainMigrationBanner from './DomainMigrationBanner';
 import NotificationBell from './NotificationBell';
+import SupportChatWidget from './support/SupportChatWidget';
+import { isAdminRole } from '../utils/roles';
 import { syncRoleFromServer } from '../utils/userSync';
 
 const API = import.meta.env.VITE_API_URL;
@@ -107,6 +109,20 @@ function LogoutButton() {
   );
 }
 
+// Acceso al perfil personal desde cualquier pantalla
+function ProfileButton() {
+  return (
+    <Link
+      to="/profile"
+      title="Mi perfil"
+      aria-label="Mi perfil"
+      className="p-2 rounded-xl text-text-secondary hover:text-text-primary hover:bg-surface-elevated/60 cursor-pointer transition-colors"
+    >
+      <UserRound size={22} />
+    </Link>
+  );
+}
+
 const SIDEBAR_COLLAPSED_KEY = 'sidebarCollapsed';
 
 function getStoredCollapsed(): boolean {
@@ -144,6 +160,8 @@ export default function ProtectedRoute() {
   if (user?.isBlocked === true) {
     return <BlockedScreen />;
   }
+  // Los admins atienden soporte desde su bandeja: no ven el chat flotante
+  const hasSupportChat = !isAdminRole(typeof user?.role === 'string' ? user.role : null);
 
   return (
     <div className="flex h-dvh bg-surface-base overflow-hidden">
@@ -175,26 +193,33 @@ export default function ProtectedRoute() {
           </button>
           <img src="/brand/cashi-logo.png" alt="Cashi" className="h-9 w-auto" />
           <div className="ml-auto flex items-center gap-2">
+            <ProfileButton />
             <NotificationBell />
             <LogoutButton />
           </div>
         </header>
 
-        {/* Barra superior — escritorio: notificaciones y cerrar sesión a la derecha */}
+        {/* Barra superior — escritorio: perfil, notificaciones y cerrar sesión a la derecha */}
         <div className="hidden md:flex items-center justify-end gap-2 px-6 pt-3 shrink-0">
+          <ProfileButton />
           <NotificationBell />
           <LogoutButton />
         </div>
 
         <DomainMigrationBanner className="shrink-0 mx-4 mt-3 md:mx-6 md:mt-4" />
 
-        {/* pb extra en móvil para que el BottomNav (h-16) no tape el final del contenido */}
-        <main className="flex-1 overflow-y-auto overscroll-contain pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-[env(safe-area-inset-bottom)]">
+        {/* pb extra para que el BottomNav (h-16, móvil) y el botón de soporte no tapen el final del contenido */}
+        <main className={`flex-1 overflow-y-auto overscroll-contain ${
+          hasSupportChat
+            ? 'pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24'
+            : 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-[env(safe-area-inset-bottom)]'
+        }`}>
           <Outlet />
         </main>
       </div>
 
       <BottomNav />
+      <SupportChatWidget />
 
     </div>
   );

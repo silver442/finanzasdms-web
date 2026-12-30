@@ -37,11 +37,12 @@ function formatMonth(key: string) {
   return date.toLocaleDateString('es-MX', { month: 'short', year: '2-digit' });
 }
 
+// Familias de nivel por prefijo del código: incluye los niveles que cree el SUPER_ADMIN (ej. NOVATO_4)
 const LEVEL_GROUPS = [
-  { label: 'Novatos',     keys: ['NOVATO_1', 'NOVATO_2', 'NOVATO_3'],         color: 'bg-sky-500',     text: 'text-sky-400',     bar: 'bg-sky-500'     },
-  { label: 'Cumplidores', keys: ['CUMPLIDOR_1', 'CUMPLIDOR_2', 'CUMPLIDOR_3'], color: 'bg-brand-green', text: 'text-brand-green-light', bar: 'bg-brand-green' },
-  { label: 'Socios',      keys: ['SOCIO_1', 'SOCIO_2'],                        color: 'bg-brand-violet-400',   text: 'text-brand-violet',   bar: 'bg-brand-violet-400'   },
-  { label: 'Élite',       keys: ['ELITE'],                                      color: 'bg-purple-500',  text: 'text-purple-400',  bar: 'bg-purple-500'  },
+  { label: 'Novatos',     prefix: 'NOVATO',    color: 'bg-sky-500',     text: 'text-sky-400',     bar: 'bg-sky-500'     },
+  { label: 'Cumplidores', prefix: 'CUMPLIDOR', color: 'bg-brand-green', text: 'text-brand-green-light', bar: 'bg-brand-green' },
+  { label: 'Socios',      prefix: 'SOCIO',     color: 'bg-brand-violet-400',   text: 'text-brand-violet',   bar: 'bg-brand-violet-400'   },
+  { label: 'Élite',       prefix: 'ELITE',     color: 'bg-purple-500',  text: 'text-purple-400',  bar: 'bg-purple-500'  },
 ];
 
 export default function AdminHome() {
@@ -84,13 +85,14 @@ export default function AdminHome() {
 
   const totalUsers = metrics.usersByLevel.reduce((s, u) => s + u.count, 0);
 
-  const groupCounts = LEVEL_GROUPS.map((g) => ({
-    ...g,
-    count: g.keys.reduce((s, k) => {
-      const found = metrics.usersByLevel.find((u) => u.level === k);
-      return s + (found?.count ?? 0);
-    }, 0),
-  }));
+  const countLevels = (matches: (level: string) => boolean) =>
+    metrics.usersByLevel.filter((u) => matches(u.level)).reduce((s, u) => s + u.count, 0);
+
+  const groupCounts = LEVEL_GROUPS.map((g) => ({ ...g, count: countLevels((level) => level.startsWith(g.prefix)) }));
+  const otherCount = countLevels((level) => !LEVEL_GROUPS.some((g) => level.startsWith(g.prefix)));
+  if (otherCount > 0) {
+    groupCounts.push({ label: 'Otros', prefix: '', color: 'bg-slate-500', text: 'text-text-secondary', bar: 'bg-slate-500', count: otherCount });
+  }
 
   const maxGroupCount = Math.max(...groupCounts.map((g) => g.count), 1);
 
@@ -248,7 +250,7 @@ export default function AdminHome() {
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-px bg-surface-elevated">
             {metrics.usersByLevel.map((entry) => {
-              const group = LEVEL_GROUPS.find((g) => g.keys.includes(entry.level));
+              const group = LEVEL_GROUPS.find((g) => entry.level.startsWith(g.prefix));
               return (
                 <div key={entry.level} className="bg-surface-card p-4 text-center">
                   <p className={`text-xs font-semibold uppercase tracking-wider mb-1 ${group?.text ?? 'text-text-secondary'}`}>

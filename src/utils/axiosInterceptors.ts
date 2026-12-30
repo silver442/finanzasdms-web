@@ -1,4 +1,7 @@
 import axios from 'axios';
+import { getDeviceId } from './deviceId';
+
+const API = import.meta.env.VITE_API_URL as string;
 
 // El backend marca así el 403 de cuenta bloqueada (AuthGuard); otros 403 son de permisos y se ignoran aquí.
 export const ACCOUNT_BLOCKED_CODE = 'ACCOUNT_BLOCKED';
@@ -32,6 +35,12 @@ function expireSession() {
 
 // Se registra sobre la instancia global de axios: todas las páginas la usan directamente.
 export function setupAxiosInterceptors() {
+  axios.interceptors.request.use(config => {
+    // Solo a nuestra API: no se comparte con terceros (y su CORS rechazaría el encabezado)
+    if (config.url?.startsWith(`${API}/`)) config.headers.set('x-device-id', getDeviceId());
+    return config;
+  });
+
   axios.interceptors.response.use(
     response => response,
     (error: unknown) => {

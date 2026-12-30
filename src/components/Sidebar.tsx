@@ -5,12 +5,14 @@ import { isAdminRole, isInvestorAreaRole, isSuperAdminRole } from '../utils/role
 import { getUserFlags, userModules, type UserFlags } from '../config/navigation';
 import { isStatusVisible, useModuleStatuses } from '../utils/moduleConfig';
 import { useWallet } from '../hooks/useWallet';
+import { PENDING_PAYMENTS_UPDATED_EVENT } from '../utils/pendingPayments';
+import { SUPPORT_UPDATED_EVENT } from './support/supportTypes';
 import {
   Landmark,
   ShieldCheck, ClipboardList, DatabaseZap, ClipboardCheck,
   TrendingUp, BarChart2, Users, ChevronDown, ShoppingBag,
   X, ScrollText, PanelLeftClose, PanelLeftOpen,
-  KeyRound, SlidersHorizontal, HandCoins, Settings2, UserCheck, BadgeDollarSign, Wallet, Briefcase,
+  KeyRound, SlidersHorizontal, HandCoins, Settings2, UserCheck, BadgeDollarSign, Wallet, Briefcase, MessageCircle,
 } from 'lucide-react';
 
 // ─── Helpers de localStorage ──────────────────────────────────────────────────
@@ -44,6 +46,7 @@ const adminModules = [
   { name: 'Referidos',              path: '/admin/referrals',    icon: TrendingUp     },
   { name: 'Usuarios',               path: '/admin/users',        icon: Users          },
   { name: 'Inversionistas',         path: '/admin/investor-applications', icon: UserCheck },
+  { name: 'Soporte',                path: '/admin/support',      icon: MessageCircle  },
 ];
 
 // Solo SUPER_ADMIN (rutas protegidas con SuperAdminRoute en App.tsx)
@@ -141,6 +144,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
   const name = getUserName();
 
   const [pendingCount, setPendingCount] = useState(0);
+  const [supportUnread, setSupportUnread] = useState(0);
   const { pathname } = useLocation();
   // Acordeón exclusivo: solo una sección abierta a la vez (la de la ruta actual al navegar)
   const [openSection, setOpenSection] = useState<SectionKey | null>(() => sectionForPath(pathname));
@@ -176,9 +180,39 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
         setPendingCount(data.count);
       } catch { /* silencioso */ }
     };
-    void fetchCount();
-    const interval = setInterval(() => void fetchCount(), 60_000);
-    return () => clearInterval(interval);
+    const refresh = () => void fetchCount();
+    refresh();
+    const interval = setInterval(refresh, 60_000);
+    window.addEventListener(PENDING_PAYMENTS_UPDATED_EVENT, refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(PENDING_PAYMENTS_UPDATED_EVENT, refresh);
+    };
+  }, [role]);
+
+  // Conversaciones de soporte con mensajes sin leer (la bandeja avisa con SUPPORT_UPDATED_EVENT)
+  useEffect(() => {
+    if (!isAdminRole(role)) return;
+    const fetchUnread = async () => {
+      if (document.hidden) return;
+      try {
+        const { data } = await axios.get<{ count: number }>(
+          `${import.meta.env.VITE_API_URL}/support/admin/unread-count`,
+          { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } },
+        );
+        setSupportUnread(data.count);
+      } catch { /* silencioso */ }
+    };
+    const refresh = () => void fetchUnread();
+    refresh();
+    const interval = setInterval(refresh, 60_000);
+    window.addEventListener(SUPPORT_UPDATED_EVENT, refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(SUPPORT_UPDATED_EVENT, refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [role]);
 
   // Clases que solo aplican en escritorio cuando está colapsado (en móvil el drawer siempre va completo)
@@ -305,6 +339,14 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
                 <NavLink key={path} to={path} className={itemCls} onClick={onClose} title={isCollapsed ? mName : undefined}>
                   <Icon size={20} className="shrink-0" />
                   <span className={`truncate ${hideWhenCollapsed}`}>{mName}</span>
+                  {path === '/admin/support' && supportUnread > 0 && (
+                    <span
+                      aria-label={`${supportUnread} conversaciones sin leer`}
+                      className={`ml-auto min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-xs font-bold leading-5 text-center ${isCollapsed ? 'md:absolute md:top-1 md:right-1' : ''}`}
+                    >
+                      {supportUnread > 99 ? '99+' : supportUnread}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>

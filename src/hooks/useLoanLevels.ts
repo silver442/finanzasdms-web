@@ -12,6 +12,7 @@ export interface LoanLevelInfo {
   term: number; // plazo máximo en meses
   frequencies: PaymentFrequency[];
   autoPromote: boolean;
+  isActive: boolean;
 }
 
 export const FREQUENCY_LABEL: Record<PaymentFrequency, 'Semanal' | 'Quincenal' | 'Mensual'> = {
@@ -23,7 +24,7 @@ export const FREQUENCY_LABEL: Record<PaymentFrequency, 'Semanal' | 'Quincenal' |
 const FREQUENCY_ORDER: PaymentFrequency[] = ['SEMANAL', 'QUINCENAL', 'MENSUAL'];
 
 // Respaldo mientras carga o si falla la petición (mismos valores por defecto que el backend)
-const FALLBACK_LEVELS: LoanLevelInfo[] = [
+const FALLBACK_LEVELS: LoanLevelInfo[] = ([
   { level: 'NOVATO_1',    name: 'Novato I',      minPoints: 0,    maxAmount: 500,   interestRate: 50, term: 6,  frequencies: ['SEMANAL'],                         autoPromote: true  },
   { level: 'NOVATO_2',    name: 'Novato II',     minPoints: 100,  maxAmount: 1000,  interestRate: 50, term: 6,  frequencies: ['SEMANAL', 'QUINCENAL'],            autoPromote: true  },
   { level: 'NOVATO_3',    name: 'Novato III',    minPoints: 200,  maxAmount: 1500,  interestRate: 48, term: 9,  frequencies: ['SEMANAL', 'QUINCENAL'],            autoPromote: true  },
@@ -33,13 +34,12 @@ const FALLBACK_LEVELS: LoanLevelInfo[] = [
   { level: 'SOCIO_1',     name: 'Socio I',       minPoints: 1000, maxAmount: 7000,  interestRate: 35, term: 18, frequencies: FREQUENCY_ORDER,                    autoPromote: true  },
   { level: 'SOCIO_2',     name: 'Socio II',      minPoints: 1500, maxAmount: 10000, interestRate: 30, term: 24, frequencies: FREQUENCY_ORDER,                    autoPromote: true  },
   { level: 'ELITE',       name: 'Élite',         minPoints: 9999, maxAmount: 15000, interestRate: 25, term: 24, frequencies: FREQUENCY_ORDER,                    autoPromote: false },
-];
+] satisfies Omit<LoanLevelInfo, 'isActive'>[]).map((l) => ({ ...l, isActive: true }));
 
 interface ApiLoanLevel extends Omit<LoanLevelInfo, 'maxAmount' | 'interestRate'> {
   maxAmount: string | number;
   interestRate: string | number;
   order: number;
-  isActive: boolean;
 }
 
 // Frecuencias en orden fijo (Semanal → Mensual), sin importar cómo vengan de la API
@@ -73,6 +73,7 @@ export function useLoanLevels(includeInactive = false): { levels: LoanLevelInfo[
               term: l.term,
               frequencies: sortFrequencies(l.frequencies),
               autoPromote: l.autoPromote,
+              isActive: l.isActive,
             })),
         );
       })

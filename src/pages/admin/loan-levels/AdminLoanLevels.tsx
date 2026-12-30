@@ -5,7 +5,7 @@ import { Pencil, Plus, Power, SlidersHorizontal, Trash2 } from 'lucide-react';
 import DangerConfirmModal from '../../../components/DangerConfirmModal';
 import LoanLevelFormModal from './LoanLevelFormModal';
 import MoratoriumSettingsCard from './MoratoriumSettingsCard';
-import { API, FREQUENCIES, USER_LEVELS, authHeaders, fmt, type LoanLevel } from './loanLevelTypes';
+import { API, FREQUENCIES, authHeaders, fmt, type LoanLevel } from './loanLevelTypes';
 
 type Confirm = { kind: 'delete' | 'deactivate'; level: LoanLevel };
 type FormTarget = { level: LoanLevel | null };
@@ -64,11 +64,6 @@ export default function AdminLoanLevels() {
     () => [...levels].sort((a, b) => a.order - b.order || a.minPoints - b.minPoints),
     [levels],
   );
-  const availableLevels = useMemo(
-    () => USER_LEVELS.map((l) => l.value).filter((v) => !levels.some((l) => l.level === v)),
-    [levels],
-  );
-  const nextOrder = levels.reduce((max, l) => Math.max(max, l.order), 0) + 1;
 
   const setActive = async (level: LoanLevel, isActive: boolean) => {
     setBusyId(level.id);
@@ -141,9 +136,7 @@ export default function AdminLoanLevels() {
         </div>
         <button
           onClick={() => setFormTarget({ level: null })}
-          disabled={availableLevels.length === 0}
-          title={availableLevels.length === 0 ? 'Todos los niveles ya están configurados' : undefined}
-          className="inline-flex items-center justify-center gap-2 bg-brand-green hover:bg-brand-green-light text-white font-bold rounded-xl px-4 py-2.5 transition-all shadow-lg shadow-brand-green/20 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="inline-flex items-center justify-center gap-2 bg-brand-green hover:bg-brand-green-light text-white font-bold rounded-xl px-4 py-2.5 transition-all shadow-lg shadow-brand-green/20"
         >
           <Plus size={18} /> Agregar nivel
         </button>
@@ -225,8 +218,7 @@ export default function AdminLoanLevels() {
       {formTarget && (
         <LoanLevelFormModal
           level={formTarget.level}
-          availableLevels={availableLevels}
-          nextOrder={nextOrder}
+          levels={sorted}
           onClose={() => setFormTarget(null)}
           onSaved={onSaved}
         />

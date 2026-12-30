@@ -17,13 +17,13 @@ export default function Privacy() {
           </div>
 
           <p className="text-text-primary leading-relaxed">
-            En <span className="text-brand-green-light font-semibold">FinanzasDMS</span> nos comprometemos a proteger y respetar tu privacidad. El presente Aviso de Privacidad describe cómo recopilamos, usamos y salvaguardamos la información personal que nos proporcionas al utilizar nuestra plataforma, de conformidad con la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP) y demás normativa aplicable.
+            En <span className="text-brand-green-light font-semibold">Cashi</span> nos comprometemos a proteger y respetar tu privacidad. El presente Aviso de Privacidad describe cómo recopilamos, usamos y salvaguardamos la información personal que nos proporcionas al utilizar nuestra plataforma, de conformidad con la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP) y demás normativa aplicable.
           </p>
 
           <section className="space-y-3">
             <h2 className="text-xl font-semibold text-brand-green-light">1. Información que recopilamos</h2>
             <p className="text-text-primary leading-relaxed">
-              Para brindarte acceso a los servicios de FinanzasDMS, podemos recopilar los siguientes datos personales:
+              Para brindarte acceso a los servicios de Cashi, podemos recopilar los siguientes datos personales:
             </p>
             <ul className="list-disc list-inside space-y-2 text-text-secondary pl-2">
               <li><span className="text-text-primary font-medium">Datos de cuenta:</span> nombre completo, dirección de correo electrónico, número de teléfono y contraseña (almacenada de forma cifrada).</li>
@@ -83,7 +83,7 @@ export default function Privacy() {
           </section>
 
           <p className="text-text-muted text-sm border-t border-surface-800/50 pt-6">
-            FinanzasDMS se reserva el derecho de actualizar este Aviso de Privacidad en cualquier momento. Los cambios serán notificados a través de la plataforma.
+            Cashi se reserva el derecho de actualizar este Aviso de Privacidad en cualquier momento. Los cambios serán notificados a través de la plataforma.
           </p>
         </div>
       </main>

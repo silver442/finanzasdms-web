@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, Coins, HandCoins, Landmark, PiggyBank, Wallet, X } from 'lucide-react';
+import InfoTooltip from '../../components/InfoTooltip';
+import { PAYOUT_CONCEPTS } from '../../components/investor/payoutConcepts';
+import { notifyWalletUpdated } from '../../components/investor/walletTypes';
 import { ROLE_LABELS } from '../../components/loan-funding/fundingTypes';
 
 const API = import.meta.env.VITE_API_URL;
@@ -100,7 +103,7 @@ export default function AdminInvestorPayouts() {
     };
   }, [payouts]);
 
-  // Agrupado por inversionista para pagar con una sola transferencia por persona
+  // Agrupado por inversionista para revisar juntos los repartos de cada persona
   const groups = useMemo(() => {
     const filtered = payouts.filter((p) =>
       (status === 'ALL' || p.status === status)
@@ -120,7 +123,8 @@ export default function AdminInvestorPayouts() {
         `${API}/payouts/${markTarget.id}/mark-paid`, {}, { headers: authHeaders() },
       );
       setPayouts((prev) => prev.map((p) => (p.id === data.id ? { ...p, status: data.status, paidAt: data.paidAt } : p)));
-      toast.success(`Pago de ${fmt(markTarget.totalAmount)} marcado como pagado`);
+      notifyWalletUpdated(); // el reparto puede ser del propio SUPER_ADMIN
+      toast.success(`Reparto de ${fmt(markTarget.totalAmount)} abonado a la cartera`);
       setMarkTarget(null);
     } catch (err: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
       const msg = err?.response?.data?.message;
@@ -138,15 +142,15 @@ export default function AdminInvestorPayouts() {
           Reparto a Inversionistas
         </h1>
         <p className="text-text-secondary mt-2">
-          Cada pago de un cliente genera la parte de cada fondeador: capital + interés neto, menos la comisión de la plataforma.
+          Cada pago de un cliente genera la parte de cada fondeador: capital + interés neto (la comisión de la plataforma ya está descontada). Queda pendiente hasta que lo marques como pagado; en ese momento se abona a su cartera.
         </p>
       </div>
 
       {/* Resumen */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <SummaryCard icon={<PiggyBank size={20} className="text-brand-green-light" />} label="Comisiones ganadas (acumulado)" value={fmt(totals.fees)} highlight />
-        <SummaryCard icon={<Wallet size={20} className="text-amber-400" />} label={`Por pagar (${totals.pendingCount})`} value={fmt(totals.pending)} />
-        <SummaryCard icon={<CheckCircle2 size={20} className="text-text-secondary" />} label="Ya pagado a fondeadores" value={fmt(totals.paid)} />
+        <SummaryCard icon={<PiggyBank size={20} className="text-brand-green-light" />} label="Comisiones ganadas (acumulado)" hint={PAYOUT_CONCEPTS.commission} value={fmt(totals.fees)} highlight />
+        <SummaryCard icon={<Wallet size={20} className="text-amber-400" />} label={`Por pagar (${totals.pendingCount})`} hint="Repartos de cuotas ya cobradas que aún no se abonan a la cartera de los inversionistas." value={fmt(totals.pending)} />
+        <SummaryCard icon={<CheckCircle2 size={20} className="text-text-secondary" />} label="Ya pagado a fondeadores" hint="Repartos confirmados: capital más interés neto." value={fmt(totals.paid)} />
       </div>
 
       {/* Filtros */}
@@ -234,11 +238,11 @@ export default function AdminInvestorPayouts() {
                     <thead>
                       <tr className="text-left text-xs text-text-muted uppercase tracking-wider">
                         <th className="px-4 py-3 font-semibold">Préstamo</th>
-                        <th className="px-4 py-3 font-semibold text-right">Capital</th>
-                        <th className="px-4 py-3 font-semibold text-right">Interés neto</th>
-                        <th className="px-4 py-3 font-semibold text-right">Comisión</th>
-                        <th className="px-4 py-3 font-semibold text-right">Total</th>
-                        <th className="px-4 py-3 font-semibold text-right">Estado</th>
+                        <th className="px-4 py-3 font-semibold text-right whitespace-nowrap">Capital<InfoTooltip label="Capital" text={PAYOUT_CONCEPTS.principal} /></th>
+                        <th className="px-4 py-3 font-semibold text-right whitespace-nowrap">Interés neto<InfoTooltip label="Interés neto" text={PAYOUT_CONCEPTS.netInterest} /></th>
+                        <th className="px-4 py-3 font-semibold text-right whitespace-nowrap">Comisión<InfoTooltip label="Comisión" text={PAYOUT_CONCEPTS.commission} /></th>
+                        <th className="px-4 py-3 font-semibold text-right whitespace-nowrap">Total<InfoTooltip label="Total" text={PAYOUT_CONCEPTS.total} /></th>
+                        <th className="px-4 py-3 font-semibold text-right whitespace-nowrap">Estado<InfoTooltip label="Estado" text="Pendiente: el inversionista aún no lo ve en su cartera. Al marcarlo como pagado se abona a su saldo disponible." /></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -290,18 +294,15 @@ export default function AdminInvestorPayouts() {
               </button>
             </div>
             <p className="text-text-secondary text-sm mb-4">
-              Confirma que ya transferiste este rendimiento a{' '}
-              <strong className="text-text-primary">{markTarget.investor.name ?? markTarget.investor.email}</strong>. No se puede deshacer.
+              Se abonará al saldo disponible de la cartera de{' '}
+              <strong className="text-text-primary">{markTarget.investor.name ?? markTarget.investor.email}</strong>, que podrá prestarlo de nuevo o solicitar su retiro. No lo transfieras también a su banco. No se puede deshacer.
             </p>
             <div className="bg-surface-base rounded-xl p-4 space-y-1.5 text-sm">
               <div className="flex justify-between gap-3"><span className="text-text-secondary">Préstamo</span><span className="text-text-primary truncate">{markTarget.loan.concept}</span></div>
               <div className="flex justify-between gap-3"><span className="text-text-secondary">Capital</span><span className="text-text-primary">{fmt(markTarget.principalAmount)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-text-secondary">Interés neto</span><span className="text-text-primary">{fmt(markTarget.interestAmount)}</span></div>
               <div className="flex justify-between gap-3"><span className="text-text-secondary">Comisión retenida</span><span className="text-text-secondary">{fmt(markTarget.platformFeeAmount)}</span></div>
-              <div className="flex justify-between gap-3 pt-1.5 border-t border-surface-border"><span className="text-text-secondary">Total a transferir</span><span className="text-brand-green-light font-bold">{fmt(markTarget.totalAmount)}</span></div>
-              {markTarget.investorBanks[0] && (
-                <div className="flex justify-between gap-3"><span className="text-text-secondary">Destino</span><span className="text-text-primary font-mono text-xs text-right break-all">{markTarget.investorBanks[0].bankName} · {markTarget.investorBanks[0].clabe}</span></div>
-              )}
+              <div className="flex justify-between gap-3 pt-1.5 border-t border-surface-border"><span className="text-text-secondary">Total a abonar</span><span className="text-brand-green-light font-bold">{fmt(markTarget.totalAmount)}</span></div>
             </div>
             <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6 pt-4 border-t border-surface-border">
               <button onClick={() => setMarkTarget(null)} disabled={isMarking} className="flex-1 bg-surface-elevated text-text-primary py-2.5 rounded-xl transition-all font-medium">
@@ -311,7 +312,7 @@ export default function AdminInvestorPayouts() {
                 onClick={() => void handleMarkPaid()} disabled={isMarking}
                 className="flex-1 bg-brand-green hover:bg-brand-green-light text-white font-bold rounded-xl py-2.5 transition-all shadow-lg shadow-brand-green/20 disabled:opacity-40"
               >
-                {isMarking ? 'Guardando...' : 'Sí, ya lo pagué'}
+                {isMarking ? 'Guardando...' : 'Sí, abonar a su cartera'}
               </button>
             </div>
           </div>
@@ -325,15 +326,16 @@ interface SummaryCardProps {
   icon: React.ReactNode;
   label: string;
   value: string;
+  hint: string;
   highlight?: boolean;
 }
 
-function SummaryCard({ icon, label, value, highlight }: SummaryCardProps) {
+function SummaryCard({ icon, label, value, hint, highlight }: SummaryCardProps) {
   return (
     <div className={`bg-surface-card/60 backdrop-blur-md border rounded-2xl shadow-card p-5 ${highlight ? 'border-brand-green/20' : 'border-white/5'}`}>
       <div className="flex items-center gap-2 mb-2">
         {icon}
-        <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">{label}</p>
+        <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">{label}<InfoTooltip label={label} text={hint} /></p>
       </div>
       <p className={`text-2xl font-extrabold ${highlight ? 'text-brand-green-light' : 'text-text-primary'}`}>{value}</p>
     </div>
