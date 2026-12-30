@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { notifyPendingPaymentsUpdated } from '../../utils/pendingPayments';
 import { ClipboardCheck, CheckCircle2, XCircle, Clock, Landmark, User, Eye, X, FileImage } from 'lucide-react';
 
 interface PaymentRequestUser {
@@ -91,6 +92,7 @@ export default function AdminPayments() {
       await axios.patch(`${API}/payment-requests/${id}/approve`, {}, { headers: authHeaders() });
       toast.success('Pago aprobado y aplicado');
       setRequests(prev => prev.filter(r => r.id !== id));
+      notifyPendingPaymentsUpdated();
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Error al aprobar');
     } finally {
@@ -104,6 +106,7 @@ export default function AdminPayments() {
       await axios.patch(`${API}/payment-requests/${id}/reject`, {}, { headers: authHeaders() });
       toast.success(`Abono de ${userName} rechazado`);
       setRequests(prev => prev.filter(r => r.id !== id));
+      notifyPendingPaymentsUpdated();
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Error al rechazar');
     } finally {

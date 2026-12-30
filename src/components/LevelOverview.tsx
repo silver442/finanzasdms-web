@@ -1,4 +1,6 @@
-import { ChevronRight, HelpCircle, Lock } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ChevronRight, Lock } from 'lucide-react';
+import InfoTooltip from './InfoTooltip';
 import type { LoanLevelInfo } from '../hooks/useLoanLevels';
 import { getLevelBar, getLevelBg, getLevelColor, getLevelIcon } from '../utils/levelStyles';
 
@@ -10,6 +12,8 @@ interface LevelOverviewProps {
   levels: LoanLevelInfo[];
   // 'self' = el cliente en Mi Perfil; 'admin' = un SUPER_ADMIN viendo a otro usuario
   viewer?: 'self' | 'admin';
+  // Acción opcional debajo de Puntos Totales (ej. "Ajustar puntos" del SUPER_ADMIN)
+  pointsAction?: ReactNode;
 }
 
 const TOOLTIP_LEVEL_TEXT = 'Tu límite y tasa están determinados por tu nivel actual. Sube de nivel realizando tus pagos puntualmente.';
@@ -18,19 +22,8 @@ function fmt(v: number) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(v);
 }
 
-function InfoTooltip({ text }: { text: string }) {
-  return (
-    <span className="relative inline-flex group ml-1 align-middle">
-      <HelpCircle size={13} className="text-text-muted group-hover:text-text-primary cursor-help transition-colors" />
-      <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-56 bg-surface-elevated border border-surface-border text-text-200 text-xs rounded-lg px-3 py-2 leading-snug shadow-xl z-50 pointer-events-none text-center">
-        {text}
-      </span>
-    </span>
-  );
-}
-
 // Nivel actual, progreso de puntos, beneficios vigentes y del siguiente nivel
-export default function LevelOverview({ level, points, creditLimit, currentRate, levels, viewer = 'self' }: LevelOverviewProps) {
+export default function LevelOverview({ level, points, creditLimit, currentRate, levels, viewer = 'self', pointsAction }: LevelOverviewProps) {
   const isSelf = viewer === 'self';
   const currentIdx = levels.findIndex((l) => l.level === level);
   const current = levels[currentIdx] ?? levels[0];
@@ -65,6 +58,7 @@ export default function LevelOverview({ level, points, creditLimit, currentRate,
             <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold mb-0.5">Puntos Totales</p>
             <p className="text-4xl font-extrabold text-white">{points}</p>
             <p className="text-xs text-text-muted mt-0.5">pts</p>
+            {pointsAction}
           </div>
         </div>
 

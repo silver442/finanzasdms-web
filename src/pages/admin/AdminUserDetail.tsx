@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   AlertTriangle, ArrowLeft, Blocks, Briefcase, Building2, Cake, CheckCircle2, CreditCard, Heart, Home,
-  Landmark, MapPin, Phone, Tag, Ticket, TrendingDown, TrendingUp, User, UserPlus, Users, XCircle,
+  Landmark, MapPin, Pencil, Phone, Tag, Ticket, TrendingDown, TrendingUp, User, UserPlus, Users, XCircle,
 } from 'lucide-react';
 import LevelOverview from '../../components/LevelOverview';
 import { userModules, type UserFlags } from '../../config/navigation';
@@ -12,6 +12,8 @@ import { useLoanLevels } from '../../hooks/useLoanLevels';
 import { CLABE_BANK_CODES } from '../../utils/clabeBanks';
 import { APP_TIME_ZONE } from '../../utils/dates';
 import type { SavedProfile } from '../../utils/profileOptions';
+import { isSuperAdminRole } from '../../utils/roles';
+import AdjustPointsModal from './AdjustPointsModal';
 import { InfoItem } from './LoanRequestTabs';
 
 interface UserDetail extends SavedProfile, UserFlags {
@@ -53,6 +55,13 @@ const fmtMoney = (v?: string | number | null) =>
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric', timeZone: APP_TIME_ZONE });
 
+function getStoredRole(): string | null {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') ?? 'null') as { role?: string } | null;
+    return user?.role ?? null;
+  } catch { return null; }
+}
+
 function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <section className="bg-surface-card/60 backdrop-blur-md border border-white/5 rounded-2xl shadow-card p-5 sm:p-6">
@@ -72,7 +81,8 @@ function BackLink() {
   );
 }
 
-function DetailContent({ user }: { user: UserDetail }) {
+// onAdjustPoints solo llega si quien consulta es SUPER_ADMIN
+function DetailContent({ user, onAdjustPoints }: { user: UserDetail; onAdjustPoints?: () => void }) {
   const { levels } = useLoanLevels(true);
   const { loanSummary: loans, referredBy } = user;
   const activeModules = userModules.filter((m) => m.requiredFlag && user[m.requiredFlag]);
@@ -120,6 +130,15 @@ function DetailContent({ user }: { user: UserDetail }) {
           currentRate={user.currentRate}
           levels={levels}
           viewer="admin"
+          pointsAction={onAdjustPoints && (
+            <button
+              type="button"
+              onClick={onAdjustPoints}
+              className="inline-flex items-center gap-1.5 mt-2 text-xs font-medium text-text-secondary hover:text-white border border-white/10 hover:border-white/20 hover:bg-white/5 rounded-lg px-2.5 py-1 transition-colors"
+            >
+              <Pencil size={12} /> Ajustar puntos
+            </button>
+          )}
         />
       </div>
 
@@ -212,6 +231,8 @@ function DetailContent({ user }: { user: UserDetail }) {
 function DetailLoader({ id }: { id: string }) {
   const [user, setUser] = useState<UserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isAdjusting, setIsAdjusting] = useState(false);
+  const isSuperAdmin = isSuperAdminRole(getStoredRole());
 
   useEffect(() => {
     let cancelled = false;
@@ -229,10 +250,24 @@ function DetailLoader({ id }: { id: string }) {
 
   if (error) return <p className="text-center py-20 text-text-muted">{error}</p>;
   if (!user) return <p className="text-center py-20 text-text-secondary">Cargando usuario...</p>;
-  return <DetailContent user={user} />;
+  return (
+    <>
+      <DetailContent user={user} onAdjustPoints={isSuperAdmin ? () => setIsAdjusting(true) : undefined} />
+      {isAdjusting && (
+        <AdjustPointsModal
+          user={user}
+          onClose={() => setIsAdjusting(false)}
+          onAdjusted={({ points, level, creditLimit, currentRate }) => {
+            setUser({ ...user, points, level, creditLimit, currentRate });
+            setIsAdjusting(false);
+          }}
+        />
+      )}
+    </>
+  );
 }
 
-// [ADMIN] Detalle de un usuario, solo lectura (las acciones viven en la tabla de Gestión de Usuarios)
+// [ADMIN] Detalle de un usuario, solo lectura salvo "Ajustar puntos" (SUPER_ADMIN); las demás acciones viven en Gestión de Usuarios
 export default function AdminUserDetail() {
   const { id = '' } = useParams<{ id: string }>();
   return (

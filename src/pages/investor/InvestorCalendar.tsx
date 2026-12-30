@@ -5,6 +5,8 @@ import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2 }
 import { API, authHeaders, fmt } from '../../components/investor/investorTypes';
 import { shortId, type CalendarDay, type InvestorCalendar as CalendarData } from '../../components/investor/walletTypes';
 import { RatingBadge, cardCls } from '../../components/investor/investorUi';
+import InfoTooltip from '../../components/InfoTooltip';
+import { PAYOUT_CONCEPTS } from '../../components/investor/payoutConcepts';
 import { todayMx } from '../../utils/dates';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -24,14 +26,26 @@ async function fetchCalendar(year: number, month: number) {
   return data;
 }
 
-function SummaryCard({ title, total, count, principal, interest }: { title: string; total: number; count: number; principal: number; interest: number }) {
+function Figure({ label, hint, value, valueCls }: { label: string; hint: string; value: number; valueCls: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[10px] leading-tight text-text-muted uppercase min-h-6 sm:min-h-0 flex items-center justify-center">
+        <span>{label}</span><InfoTooltip label={label} text={hint} size={11} />
+      </p>
+      <p className={`text-xs sm:text-sm tabular-nums mt-0.5 ${valueCls}`}>{fmt(value)}</p>
+    </div>
+  );
+}
+
+function SummaryCard({ title, total, count, principal, interest, commission }: { title: string; total: number; count: number; principal: number; interest: number; commission: number }) {
   return (
     <div className={`${cardCls} p-4`}>
       <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">{title}</p>
       <p className="text-2xl font-extrabold text-brand-green-light tabular-nums mt-1">{fmt(total)}</p>
       <p className="text-xs text-text-muted mt-1">
-        {count} {count === 1 ? 'pago' : 'pagos'} · Capital {fmt(principal)} + Interés {fmt(interest)}
+        {count} {count === 1 ? 'pago' : 'pagos'} · Capital {fmt(principal)} + Interés neto {fmt(interest)}
       </p>
+      {commission > 0 && <p className="text-xs text-text-muted">Comisión ya descontada: {fmt(commission)}</p>}
     </div>
   );
 }
@@ -139,12 +153,12 @@ export default function InvestorCalendar() {
           <SummaryCard
             title="Pagos programados para hoy"
             total={todayData?.total ?? 0} count={todayData?.payments.length ?? 0}
-            principal={todayData?.totalPrincipal ?? 0} interest={todayData?.totalNetInterest ?? 0}
+            principal={todayData?.totalPrincipal ?? 0} interest={todayData?.totalNetInterest ?? 0} commission={todayData?.totalCommission ?? 0}
           />
           <SummaryCard
             title={`Pagos programados del mes`}
             total={data?.monthTotal.total ?? 0} count={data?.monthTotal.paymentsCount ?? 0}
-            principal={data?.monthTotal.principal ?? 0} interest={data?.monthTotal.netInterest ?? 0}
+            principal={data?.monthTotal.principal ?? 0} interest={data?.monthTotal.netInterest ?? 0} commission={data?.monthTotal.commission ?? 0}
           />
           {data && data.monthTotal.received > 0 && (
             <p className="text-xs text-text-muted -mt-2 px-1">
@@ -169,8 +183,7 @@ export default function InvestorCalendar() {
           ) : (
             <ul className="flex flex-col gap-3">
               {selectedDay.payments.map((p) => {
-                const isPaid = p.installmentStatus === 'PAID';
-                const isOverdue = p.installmentStatus === 'OVERDUE';
+                const isReceived = p.payoutStatus === 'PAID';
                 return (
                   <li key={p.installmentId} className={`${cardCls} p-4 flex flex-col gap-3`}>
                     <div className="flex items-start justify-between gap-3">
@@ -182,29 +195,26 @@ export default function InvestorCalendar() {
                         </div>
                       </div>
                       <span className={`flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                        isPaid ? 'bg-brand-green/15 text-brand-green-light border-brand-green/25'
-                          : isOverdue ? 'bg-red-500/15 text-red-400 border-red-500/25'
-                            : 'bg-amber-500/15 text-amber-400 border-amber-500/25'
+                        isReceived ? 'bg-brand-green/15 text-brand-green-light border-brand-green/25'
+                          : 'bg-amber-500/15 text-amber-400 border-amber-500/25'
                       }`}>
-                        {isPaid ? <CheckCircle2 size={12} /> : <Clock size={12} />}
-                        {isPaid ? 'Recibido' : isOverdue ? 'Vencido' : p.installmentStatus === 'PARTIAL' ? 'Parcial' : 'Programado'}
+                        {isReceived ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                        {isReceived ? 'Recibido' : 'Pendiente'}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-center bg-surface-base rounded-xl p-3">
-                      <div>
-                        <p className="text-[11px] text-text-muted uppercase tracking-wider">Capital</p>
-                        <p className="text-sm font-semibold text-text-primary tabular-nums">{fmt(p.principal)}</p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-text-muted uppercase tracking-wider">+ Interés neto</p>
-                        <p className="text-sm font-semibold text-brand-green-light tabular-nums">{fmt(p.netInterest)}</p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-text-muted uppercase tracking-wider">= Total</p>
-                        <p className="text-sm font-extrabold text-text-primary tabular-nums">{fmt(p.total)}</p>
-                      </div>
+                    <div className="grid grid-cols-4 gap-1 text-center bg-surface-base rounded-xl px-1.5 sm:px-3 py-2.5">
+                      <Figure label="Capital" hint={PAYOUT_CONCEPTS.principal} value={p.principal} valueCls="font-semibold text-text-primary" />
+                      <Figure label="+ Interés neto" hint={PAYOUT_CONCEPTS.netInterest} value={p.netInterest} valueCls="font-semibold text-brand-green-light" />
+                      <Figure label="− Comisión" hint={PAYOUT_CONCEPTS.commission} value={p.commission} valueCls="font-semibold text-text-muted" />
+                      <Figure label="= Total" hint={PAYOUT_CONCEPTS.total} value={p.total} valueCls="font-extrabold text-text-primary" />
                     </div>
-                    {p.installmentStatus === 'PARTIAL' && (
+                    {!isReceived && p.installmentStatus === 'PAID' && (
+                      <p className="text-xs text-text-muted">El cliente ya pagó. Lo verás en tu cartera cuando Cashi confirme el reparto.</p>
+                    )}
+                    {p.installmentStatus === 'OVERDUE' && (
+                      <p className="text-xs text-red-400">El cliente está atrasado con esta cuota.</p>
+                    )}
+                    {p.payoutStatus === 'PARTIAL' && (
                       <p className="text-xs text-text-muted">Recibido hasta ahora: {fmt(p.receivedAmount)}</p>
                     )}
                   </li>

@@ -5,6 +5,7 @@ import { isAdminRole, isInvestorAreaRole, isSuperAdminRole } from '../utils/role
 import { getUserFlags, userModules, type UserFlags } from '../config/navigation';
 import { isStatusVisible, useModuleStatuses } from '../utils/moduleConfig';
 import { useWallet } from '../hooks/useWallet';
+import { PENDING_PAYMENTS_UPDATED_EVENT } from '../utils/pendingPayments';
 import { SUPPORT_UPDATED_EVENT } from './support/supportTypes';
 import {
   Landmark,
@@ -179,9 +180,14 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
         setPendingCount(data.count);
       } catch { /* silencioso */ }
     };
-    void fetchCount();
-    const interval = setInterval(() => void fetchCount(), 60_000);
-    return () => clearInterval(interval);
+    const refresh = () => void fetchCount();
+    refresh();
+    const interval = setInterval(refresh, 60_000);
+    window.addEventListener(PENDING_PAYMENTS_UPDATED_EVENT, refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(PENDING_PAYMENTS_UPDATED_EVENT, refresh);
+    };
   }, [role]);
 
   // Conversaciones de soporte con mensajes sin leer (la bandeja avisa con SUPPORT_UPDATED_EVENT)

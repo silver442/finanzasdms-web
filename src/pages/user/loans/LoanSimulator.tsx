@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Calculator, TrendingUp, HelpCircle } from 'lucide-react';
+import { ArrowLeft, Calculator, TrendingUp } from 'lucide-react';
+import InfoTooltip from '../../../components/InfoTooltip';
 import { FREQUENCY_LABEL, useLoanLevels } from '../../../hooks/useLoanLevels';
 
 const DEFAULT_CREDIT_LIMIT = 1000;
@@ -18,17 +19,6 @@ const FREQ_CONFIG: Record<Frequency, { periodsPerMonth: number; dayStep: number;
 const ALL_FREQUENCIES: Frequency[] = ['Semanal', 'Quincenal', 'Mensual'];
 
 const TOOLTIP_LEVEL_TEXT = 'Tu límite y tasa están determinados por tu nivel actual. Sube de nivel realizando tus pagos puntualmente.';
-
-function InfoTooltip({ text }: { text: string }) {
-  return (
-    <span className="relative inline-flex group ml-1 align-middle">
-      <HelpCircle size={13} className="text-text-muted group-hover:text-text-primary cursor-help transition-colors" />
-      <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-56 bg-surface-elevated border border-surface-border text-text-200 text-xs rounded-lg px-3 py-2 leading-snug shadow-xl z-50 pointer-events-none text-center">
-        {text}
-      </span>
-    </span>
-  );
-}
 
 function getUserDefaults() {
   try {

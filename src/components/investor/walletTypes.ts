@@ -148,7 +148,9 @@ export interface CalendarPayment {
   dueDate: string;
   principal: number;
   netInterest: number;
+  commission: number; // de Cashi; ya descontada de netInterest
   total: number;
+  payoutStatus: 'PENDING' | 'PARTIAL' | 'PAID'; // estado del reparto, no del pago del cliente
   receivedAmount: number;
 }
 
@@ -157,6 +159,7 @@ export interface CalendarDay {
   payments: CalendarPayment[];
   totalPrincipal: number;
   totalNetInterest: number;
+  totalCommission: number;
   total: number;
 }
 
@@ -164,7 +167,7 @@ export interface InvestorCalendar {
   month: number;
   year: number;
   days: CalendarDay[];
-  monthTotal: { principal: number; netInterest: number; total: number; received: number; pending: number; paymentsCount: number };
+  monthTotal: { principal: number; netInterest: number; commission: number; total: number; received: number; pending: number; paymentsCount: number };
 }
 
 export const WALLET_TX_LABELS: Record<WalletTxType, string> = {

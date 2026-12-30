@@ -6,8 +6,10 @@ import { toast } from 'sonner';
 import {
   ArrowLeft, Plus, AlertTriangle, Check,
   ChevronRight, ChevronLeft, Send, CalendarCheck, X,
-  MessageCircle, CheckCircle2, HelpCircle,
+  MessageCircle, CheckCircle2,
 } from 'lucide-react';
+import InfoTooltip from '../../../components/InfoTooltip';
+import InvalidCodeModal from '../../../components/loans/InvalidCodeModal';
 import { FREQUENCY_LABEL, useLoanLevels } from '../../../hooks/useLoanLevels';
 import { useCollectionSettings } from '../../../hooks/useCollectionSettings';
 import { CLABE_BANK_CODES } from '../../../utils/clabeBanks';
@@ -24,22 +26,16 @@ const FREQ_CONFIG: Record<Frequency, { periodsPerMonth: number; dayStep: number;
   Semanal:   { periodsPerMonth: 4, dayStep: 7,  label: 'semanal'   },
 };
 
-const TOOLTIP_LEVEL_TEXT = 'Tu límite y tasa están determinados por tu nivel actual. Sube de nivel realizando tus pagos puntualmente.';
+const TOOLTIP_LIMIT = 'Lo máximo que puedes pedir con tu nivel actual. Sube de nivel pagando puntualmente para aumentarlo.';
+const TOOLTIP_RATE = 'El interés anual de tu nivel. En plazos menores a 12 meses se cobra completo. Baja conforme subes de nivel.';
 
-function InfoTooltip({ text }: { text: string }) {
-  return (
-    <span className="relative inline-flex group ml-1 align-middle">
-      <HelpCircle size={13} className="text-text-muted group-hover:text-text-primary cursor-help transition-colors" />
-      <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-56 bg-surface-elevated border border-surface-border text-text-200 text-xs rounded-lg px-3 py-2 leading-snug shadow-xl z-50 pointer-events-none text-center">
-        {text}
-      </span>
-    </span>
-  );
+interface LevelTerms {
+  creditLimit: number;
+  currentRate: number;
+  level: string;
 }
 
 const API = import.meta.env.VITE_API_URL;
-const DEFAULT_CREDIT_LIMIT = 1000;
-const DEFAULT_RATE = 50;
 // Opciones de plazo (meses); se recortan al plazo máximo del nivel del usuario
 const TERM_CHOICES = [1, 2, 3, 6, 9, 12, 18, 24];
 const FAMILY_MAX_TERM = 24;
@@ -55,15 +51,15 @@ function TermsContent() {
   const feeLabel = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(settings.moratoriumFeePerDay);
   return (
   <div className="space-y-4 text-sm text-text-primary leading-relaxed">
-    <h3 className="text-base font-bold text-white">TÉRMINOS Y CONDICIONES DE SERVICIO – FINANZASDMS</h3>
+    <h3 className="text-base font-bold text-white">TÉRMINOS Y CONDICIONES DE SERVICIO – CASHI</h3>
     <p>
       El presente documento establece las condiciones bajo las cuales se otorgan créditos a través de
-      la plataforma FinanzasDMS. Al aceptar estos términos, el usuario manifiesta su conformidad con
+      la plataforma Cashi. Al aceptar estos términos, el usuario manifiesta su conformidad con
       lo siguiente:
     </p>
 
     <div>
-      <p><strong className="text-white">Naturaleza del Servicio:</strong> FinanzasDMS es una
+      <p><strong className="text-white">Naturaleza del Servicio:</strong> Cashi es una
       plataforma de gestión de microcréditos personales. El otorgamiento de cualquier préstamo está
       sujeto a la evaluación de riesgo y disponibilidad de cupos.</p>
     </div>
@@ -112,7 +108,7 @@ const PRIVACY_CONTENT = (
   <div className="space-y-4 text-sm text-text-primary leading-relaxed">
     <h3 className="text-base font-bold text-white">AVISO DE PRIVACIDAD SIMPLIFICADO</h3>
     <p>
-      FinanzasDMS, plataforma operada desde Monterrey, Nuevo León, México, es responsable del
+      Cashi, plataforma operada desde Monterrey, Nuevo León, México, es responsable del
       tratamiento de sus datos personales, los cuales serán utilizados exclusivamente para las
       finalidades aquí descritas.
     </p>
@@ -156,31 +152,8 @@ const PRIVACY_CONTENT = (
   </div>
 );
 
-function getUserLevel(): string {
-  try {
-    const raw = localStorage.getItem('user');
-    if (!raw) return 'NOVATO_1';
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return typeof parsed.level === 'string' ? parsed.level : 'NOVATO_1';
-  } catch { return 'NOVATO_1'; }
-}
-
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('token')}` };
-}
-
-function getUserDefaults() {
-  try {
-    const raw = localStorage.getItem('user');
-    if (!raw) return { creditLimit: DEFAULT_CREDIT_LIMIT, currentRate: DEFAULT_RATE };
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return {
-      creditLimit: Number(parsed.creditLimit ?? DEFAULT_CREDIT_LIMIT) || DEFAULT_CREDIT_LIMIT,
-      currentRate: Number(parsed.currentRate ?? DEFAULT_RATE) || DEFAULT_RATE,
-    };
-  } catch {
-    return { creditLimit: DEFAULT_CREDIT_LIMIT, currentRate: DEFAULT_RATE };
-  }
 }
 
 function getFamilyCode(): string | null {
@@ -201,7 +174,8 @@ const inputCls =
 const sectionHeader = 'text-xs font-bold text-text-secondary uppercase tracking-wider mb-4';
 
 // ── Stepper ───────────────────────────────────────────────────────────────────
-function Stepper({ current }: { current: number }) {
+// Los pasos ya completados son botones para regresar a editarlos
+function Stepper({ current, onSelect }: { current: number; onSelect: (step: number) => void }) {
   return (
     <div className="flex items-center justify-center mb-8">
       {STEP_LABELS.map((label, idx) => {
@@ -211,15 +185,21 @@ function Stepper({ current }: { current: number }) {
         return (
           <Fragment key={num}>
             <div className="flex flex-col items-center gap-1.5" style={{ minWidth: 88 }}>
-              <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all duration-300 ${
+              <button
+                type="button"
+                onClick={() => onSelect(num)}
+                disabled={!done}
+                aria-label={done ? `Regresar al paso ${num}: ${label}` : `Paso ${num}: ${label}`}
+                aria-current={active ? 'step' : undefined}
+                className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all duration-300 ${
                 done
-                  ? 'bg-brand-green border-brand-green text-white'
+                  ? 'bg-brand-green border-brand-green text-white hover:bg-brand-green-light hover:ring-4 hover:ring-brand-green/20'
                   : active
                     ? 'bg-brand-green border-brand-green-400 text-white shadow-lg shadow-brand-green/40 ring-4 ring-emerald-500/20'
                     : 'bg-surface-card border-surface-border text-text-muted'
               }`}>
                 {done ? <Check size={15} strokeWidth={2.5} /> : num}
-              </div>
+              </button>
               <span className={`text-xs font-medium text-center leading-tight ${current >= num ? 'text-white' : 'text-text-muted'}`}>
                 {label}
               </span>
@@ -351,13 +331,15 @@ function WhatsAppModal({ onClose }: { onClose: () => void }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function LoanRequest() {
   const navigate = useNavigate();
-  const { creditLimit, currentRate } = useMemo(() => getUserDefaults(), []);
+  // Límite, tasa y nivel vigentes según el servidor (null mientras cargan: nunca se muestran valores supuestos)
+  const [terms, setTerms] = useState<LevelTerms | null>(null);
+  const creditLimit = terms?.creditLimit ?? 0;
+  const currentRate = terms?.currentRate ?? 0;
 
   const isFamiliar = Boolean(getFamilyCode());
-  const userLevel = useMemo(() => getUserLevel(), []);
   // Plazo máximo y frecuencias del nivel del usuario (configurados por el SUPER_ADMIN en Edición de Préstamos)
   const { levels } = useLoanLevels();
-  const levelRule = levels.find((l) => l.level === userLevel);
+  const levelRule = levels.find((l) => l.level === terms?.level);
   // Trato familiar: sin tope de nivel (igual que el backend)
   const maxTerm = isFamiliar ? FAMILY_MAX_TERM : Math.max(levelRule?.term ?? 1, 1);
   const availableTerms = useMemo(() => {
@@ -393,6 +375,8 @@ export default function LoanRequest() {
     referralCode: '',
     disbursementAccount: '',
   });
+  const [isCheckingCode, setIsCheckingCode] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
@@ -404,9 +388,10 @@ export default function LoanRequest() {
   useEffect(() => {
     let active = true;
     axios
-      .get<SavedProfile>(`${API}/users/me`, { headers: authHeaders() })
+      .get<SavedProfile & { creditLimit: string | number; currentRate: string | number; level: string }>(`${API}/users/me`, { headers: authHeaders() })
       .then(({ data }) => {
         if (!active) return;
+        setTerms({ creditLimit: Number(data.creditLimit), currentRate: Number(data.currentRate), level: data.level });
         const country = data.country && COUNTRIES.includes(data.country) ? data.country : '';
         const text = (v: string | number | null | undefined) => (v == null ? '' : String(v));
         setForm(f => ({
@@ -427,7 +412,7 @@ export default function LoanRequest() {
           hasCreditCard: f.hasCreditCard || (data.hasCreditCard == null ? '' : data.hasCreditCard ? 'si' : 'no'),
         }));
       })
-      .catch(() => { /* sin perfil guardado: el formulario queda vacío */ });
+      .catch(() => { if (active) toast.error('No se pudo cargar tu límite y tasa. Recarga la página para continuar.'); });
     return () => { active = false; };
   }, []);
 
@@ -435,7 +420,7 @@ export default function LoanRequest() {
   const amountN = parseFloat(form.amount) || 0;
   // Si el plazo elegido rebasa el máximo del nivel (p. ej. al cargar la configuración), se usa el máximo
   const termN = Math.min(parseInt(form.termMonths, 10) || 0, maxTerm);
-  const isOverLimit = creditLimit > 0 && amountN > creditLimit;
+  const isOverLimit = terms !== null && amountN > creditLimit;
   const timeFactor = termN >= 12 ? termN / 12 : 1;
   const interest = amountN > 0 && termN > 0 ? amountN * (currentRate / 100) * timeFactor : 0;
   const total = amountN + interest;
@@ -471,7 +456,7 @@ export default function LoanRequest() {
   const endDate = rows.length > 0 ? rows[rows.length - 1].dueDate : null;
 
   // ── Step validation ───────────────────────────────────────────────────────
-  const step1Valid = form.concept.trim().length > 0 && amountN > 0 && !isOverLimit && termN > 0 && termN <= maxTerm;
+  const step1Valid = terms !== null && form.concept.trim().length > 0 && amountN > 0 && !isOverLimit && termN > 0 && termN <= maxTerm;
   const phoneValid = /^\d{10}$/.test(form.phone);
   const clabeValid = form.disbursementAccount.length === 18;
   const incomeError = monthlyAmountError(form.income);
@@ -502,6 +487,25 @@ export default function LoanRequest() {
 
   const handleCountryChange = (country: string) => {
     setForm(f => ({ ...f, country, state: '' }));
+  };
+
+  // ── Paso 1 → 2: el código (si hay) debe ser válido antes de avanzar ────────
+  const handleStep1Next = async () => {
+    if (!step1Valid || isCheckingCode) return;
+    const code = form.referralCode.trim();
+    if (!code) { setStep(2); return; }
+    setIsCheckingCode(true);
+    try {
+      await axios.post(`${API}/loans/validate-code`, { code }, { headers: authHeaders() });
+      setStep(2);
+    } catch (e: any) {
+      const msg = e?.response?.data?.message;
+      setCodeError(e?.response?.status === 400 && msg
+        ? (Array.isArray(msg) ? (msg as string[])[0] : (msg as string))
+        : 'No pudimos validar tu código en este momento. Espera un minuto e intenta de nuevo.');
+    } finally {
+      setIsCheckingCode(false);
+    }
   };
 
   // ── Submit ────────────────────────────────────────────────────────────────
@@ -544,7 +548,7 @@ export default function LoanRequest() {
           hasCreditCard: form.hasCreditCard === 'si',
           state: form.state,
           country: form.country,
-          referralCode: form.referralCode || undefined,
+          referralCode: form.referralCode.trim() || undefined,
           disbursementAccount: form.disbursementAccount || undefined,
           paymentFrequency: freq === 'Semanal' ? 'SEMANAL' : freq === 'Quincenal' ? 'QUINCENAL' : 'MENSUAL',
         },
@@ -585,7 +589,7 @@ export default function LoanRequest() {
       </div>
 
       <div className="max-w-4xl mx-auto">
-        <Stepper current={step} />
+        <Stepper current={step} onSelect={setStep} />
 
         {/* ════════════ PASO 1: Datos del Préstamo ════════════ */}
         {step === 1 && (
@@ -593,10 +597,10 @@ export default function LoanRequest() {
             <div className="bg-surface-card border border-surface-border rounded-2xl p-6 space-y-5">
               <div className="flex flex-wrap gap-2">
                 <span className="bg-surface-base border border-surface-border rounded-lg px-3 py-1.5 text-xs font-semibold text-text-primary">
-                  Límite: <span className="text-white">{fmt(creditLimit)}</span><InfoTooltip text={TOOLTIP_LEVEL_TEXT} />
+                  Límite: <span className="text-white">{terms ? fmt(creditLimit) : '…'}</span><InfoTooltip label="Límite" text={TOOLTIP_LIMIT} />
                 </span>
                 <span className="bg-surface-base border border-surface-border rounded-lg px-3 py-1.5 text-xs font-semibold text-text-primary">
-                  Tasa: <span className="text-brand-green-light">{currentRate}% anual</span><InfoTooltip text={TOOLTIP_LEVEL_TEXT} />
+                  Tasa: <span className="text-brand-green-light">{terms ? `${currentRate}% anual` : '…'}</span><InfoTooltip label="Tasa" text={TOOLTIP_RATE} />
                 </span>
               </div>
 
@@ -689,11 +693,11 @@ export default function LoanRequest() {
                   Cancelar
                 </button>
                 <button
-                  onClick={() => { if (step1Valid) setStep(2); }}
-                  disabled={!step1Valid}
+                  onClick={() => void handleStep1Next()}
+                  disabled={!step1Valid || isCheckingCode}
                   className="flex-1 bg-brand-green hover:bg-brand-green-light text-white px-6 py-3 rounded-xl font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-brand-green/20 flex items-center justify-center gap-2"
                 >
-                  Siguiente
+                  {isCheckingCode ? 'Validando código...' : 'Siguiente'}
                   <ChevronRight size={18} />
                 </button>
               </div>
@@ -980,6 +984,15 @@ export default function LoanRequest() {
 
         {/* ════════════ PASO 3: Resumen Final ════════════ */}
         {step === 3 && (
+          <>
+          <button
+            type="button"
+            onClick={() => setStep(2)}
+            className="flex items-center gap-1.5 mb-4 px-4 py-2 rounded-xl border border-surface-border text-sm text-text-primary hover:text-white transition-colors font-medium"
+          >
+            <ArrowLeft size={16} />
+            Anterior
+          </button>
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-6 items-start">
 
             {/* Tabla de amortización */}
@@ -1073,6 +1086,14 @@ export default function LoanRequest() {
                     <span className="text-white font-medium">
                       {termN} {termN === 1 ? 'mes' : 'meses'}
                     </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-text-secondary">Límite de tu nivel<InfoTooltip label="Límite" text={TOOLTIP_LIMIT} /></span>
+                    <span className="text-white font-medium tabular-nums">{fmt(creditLimit)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-text-secondary">Tasa anual<InfoTooltip label="Tasa" text={TOOLTIP_RATE} /></span>
+                    <span className="text-white font-medium tabular-nums">{currentRate}%</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-text-secondary">Capital</span>
@@ -1179,8 +1200,22 @@ export default function LoanRequest() {
               </div>
             </div>
           </div>
+          </>
         )}
       </div>
+
+      {codeError && (
+        <InvalidCodeModal
+          code={form.referralCode.trim()}
+          message={codeError}
+          onFix={() => setCodeError(null)}
+          onContinueWithout={() => {
+            setForm(f => ({ ...f, referralCode: '' }));
+            setCodeError(null);
+            setStep(2);
+          }}
+        />
+      )}
 
       {/* ── Modales Legales ── */}
       {showTermsModal && (
