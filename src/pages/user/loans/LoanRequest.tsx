@@ -670,14 +670,14 @@ export default function LoanRequest() {
 
               <div>
                 <label className="block text-sm text-text-primary font-medium mb-1.5">
-                  Código de Referido <span className="text-text-muted font-normal">(opcional)</span>
+                  Código promocional o de referido <span className="text-text-muted font-normal">(opcional)</span>
                 </label>
                 <input
                   type="text"
                   value={form.referralCode}
                   onChange={e => setForm(f => ({ ...f, referralCode: e.target.value }))}
                   className={inputCls}
-                  placeholder="REFXXX"
+                  placeholder="Ej. SILV-001 o código promo"
                 />
               </div>
 

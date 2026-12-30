@@ -46,6 +46,7 @@ import AdminBanks from './pages/admin/AdminBanks';
 import AdminMigration from './pages/admin/AdminMigration';
 import AdminReferrals from './pages/admin/AdminReferrals';
 import AdminUsers from './pages/admin/AdminUsers';
+import AdminUserDetail from './pages/admin/AdminUserDetail';
 import AdminAuditLogs from './pages/admin/AdminAuditLogs';
 import AdminActiveLoans from './pages/admin/AdminActiveLoans';
 import AdminLoanLevels from './pages/admin/loan-levels/AdminLoanLevels';
@@ -146,6 +147,7 @@ function App() {
             <Route path="/admin/loans/:id" element={<AdminLoanDetail />} />
             <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/users/:id" element={<AdminUserDetail />} />
             <Route path="/admin/investor-applications" element={<AdminInvestorApplications />} />
             <Route path="/admin/support" element={<AdminSupport />} />
           </Route>

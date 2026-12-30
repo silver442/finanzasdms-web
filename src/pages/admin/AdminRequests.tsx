@@ -11,6 +11,7 @@ import { CLABE_BANK_CODES } from '../../utils/clabeBanks';
 import { isMexico } from '../../utils/country';
 import { isSuperAdminRole } from '../../utils/roles';
 import LoanRequestTabs from './LoanRequestTabs';
+import RiskAlertsBanner from './RiskAlertsBanner';
 import { termLabel, type AdminLoan } from './loanRequestTypes';
 import {
   ShieldCheck, ShieldAlert, CheckCircle2, XCircle, X, AlertTriangle, Banknote, Lock, Clock, Ban,
@@ -103,20 +104,20 @@ export default function AdminRequests() {
 
   // Categoría de edición de la solicitud en el modal de aprobación.
   const approveCategory = useMemo(() => {
-    if (!approveTarget) return { isFamiliar: false, isReferido: false, canEdit: false, maxAmount: null as number | null, minRate: null as number | null, label: '' };
+    if (!approveTarget) return { isFamiliar: false, isPromo: false, canEdit: false, maxAmount: null as number | null, minRate: null as number | null, label: '' };
     const isFamiliar = !!approveTarget.user.familyCode;
-    const isReferido = !!approveTarget.referralCode && !isFamiliar;
+    const isPromo = !!approveTarget.referralCode && !isFamiliar;
     const maxAmount = isFamiliar
       ? Number(approveTarget.user.creditLimit ?? 0) * 3
-      : isReferido ? Number(approveTarget.amount) * 2 : null;
-    const minRate = isFamiliar ? 30 : isReferido ? 40 : null;
+      : isPromo ? Number(approveTarget.amount) * 2 : null;
+    const minRate = isFamiliar ? 30 : isPromo ? 40 : null;
     return {
       isFamiliar,
-      isReferido,
-      canEdit: isFamiliar || isReferido,
+      isPromo,
+      canEdit: isFamiliar || isPromo,
       maxAmount,
       minRate,
-      label: isFamiliar ? 'familiares' : 'referidos',
+      label: isFamiliar ? 'familiares' : 'código promocional',
     };
   }, [approveTarget]);
 
@@ -402,7 +403,7 @@ export default function AdminRequests() {
                     </p>
                     {loan.referralCode && (
                       <span className="text-xs text-brand-green-light font-mono mt-1 inline-block">
-                        Ref: {loan.referralCode}
+                        Promo: {loan.referralCode}
                       </span>
                     )}
                   </div>
@@ -417,6 +418,8 @@ export default function AdminRequests() {
                     )}
                   </div>
                 </div>
+
+                <RiskAlertsBanner alerts={loan.riskAlerts} />
 
                 <LoanRequestTabs
                   loan={loan}
@@ -509,12 +512,12 @@ export default function AdminRequests() {
                 <div className="bg-brand-green/10 border border-brand-green/20 rounded-lg px-3 py-2 text-xs text-brand-green-light">
                   {approveCategory.isFamiliar
                     ? `Familiar: capital hasta ${fmt(approveCategory.maxAmount ?? 0)}, tasa mínima 30%.`
-                    : `Referido: capital hasta ${fmt(approveCategory.maxAmount ?? 0)} (2× original), tasa mínima 40%.`}
+                    : `Código promocional: capital hasta ${fmt(approveCategory.maxAmount ?? 0)} (2× original), tasa mínima 40%.`}
                 </div>
               ) : (
                 <div className="flex items-center gap-2 bg-surface-elevated/40 border border-surface-border rounded-lg px-3 py-2 text-xs text-text-primary">
                   <Lock size={13} className="shrink-0" />
-                  Usuario sin referido ni familiar: condiciones bloqueadas. Solo puedes aprobar o rechazar.
+                  Sin código promocional ni trato familiar: condiciones bloqueadas. Solo puedes aprobar o rechazar.
                 </div>
               )}
 

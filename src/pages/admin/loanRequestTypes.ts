@@ -38,6 +38,17 @@ export type LoanStatus =
   | 'REQUESTED' | 'ACTIVE' | 'PAID' | 'DEFAULTED' | 'REJECTED' | 'CANCELADO'
   | 'ESPERANDO_CONFIRMACION' | 'PENDIENTE_TRANSFERIR' | 'CANCELADO_POR_ADMIN';
 
+// Posible vínculo del solicitante con otra cuenta (informativo: no bloquea la aprobación)
+export interface RiskAlert {
+  type: 'SAME_DEVICE' | 'SAME_CLABE' | 'SAME_PHONE' | 'SAME_IP' | 'SAME_SURNAME_LOCATION';
+  severity: 'high' | 'medium';
+  matchedUserId: string;
+  matchedUserName: string;
+  matchedLoanStatus: LoanStatus;
+  matchedLoanAmount: number;
+  daysAgo: number;
+}
+
 export interface AdminLoan {
   id: string;
   concept: string;
@@ -52,6 +63,7 @@ export interface AdminLoan {
   disbursementAccount?: string;
   user: LoanUser;
   fundings?: LoanFunding[];
+  riskAlerts?: RiskAlert[];
 }
 
 export const PERIODS_PER_MONTH: Record<PaymentFrequency, number> = { MENSUAL: 1, QUINCENAL: 2, SEMANAL: 4 };

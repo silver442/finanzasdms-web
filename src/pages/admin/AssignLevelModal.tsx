@@ -3,12 +3,21 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { SlidersHorizontal, X } from 'lucide-react';
 import type { LoanLevelInfo } from '../../hooks/useLoanLevels';
-import type { ProfileUser } from './UserLoanProfileModal';
 
-export type AssignedLevel = Pick<ProfileUser, 'level' | 'creditLimit' | 'currentRate'>;
+interface LevelUser {
+  id: string;
+  email: string;
+  name?: string;
+  level: string;
+  points: number;
+  creditLimit: string | number;
+  currentRate: string | number;
+}
+
+export type AssignedLevel = Pick<LevelUser, 'level' | 'creditLimit' | 'currentRate'>;
 
 interface AssignLevelModalProps {
-  user: ProfileUser;
+  user: LevelUser;
   levels: LoanLevelInfo[];
   onClose: () => void;
   onAssigned: (data: AssignedLevel) => void;

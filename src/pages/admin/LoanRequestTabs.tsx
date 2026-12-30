@@ -22,7 +22,7 @@ const fmt = (v: string | number) =>
 
 const pct = (v?: string | number) => `${Number(v ?? 0).toFixed(0)}%`;
 
-function InfoItem({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+export function InfoItem({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3 min-w-0">
       <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0 text-text-primary">

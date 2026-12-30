@@ -235,7 +235,7 @@ export default function Register() {
                 type="text"
                 autoComplete="off"
                 maxLength={20}
-                placeholder="Ej. K7M2QX9P"
+                placeholder="Ej. SILV-001"
                 value={formData.referralCode}
                 onChange={(e) => setFormData({ ...formData, referralCode: cleanCode(e.target.value) })}
                 className="w-full px-4 py-3 bg-surface-base border border-surface-border rounded-lg text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/50 transition-colors"

@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import {
   Users, X, Tag, CheckCircle2, XCircle, Lock, Unlock, ShieldCheck, ShieldOff,
 } from 'lucide-react';
 import AssignLevelModal from './AssignLevelModal';
-import UserLoanProfileModal from './UserLoanProfileModal';
 import { useLoanLevels } from '../../hooks/useLoanLevels';
 
 interface AppUser {
@@ -63,6 +63,7 @@ function roleBadge(role: string) {
 }
 
 export default function AdminUsers() {
+  const navigate = useNavigate();
   const { id: currentUserId, role: currentRole } = getStoredUser();
   const isSuperAdmin = currentRole === 'SUPER_ADMIN';
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
@@ -73,8 +74,6 @@ export default function AdminUsers() {
   const [isLoading, setIsLoading] = useState(true);
 
   const [editTarget, setEditTarget] = useState<AppUser | null>(null);
-  // Perfil de préstamos al hacer clic en una fila
-  const [profileTarget, setProfileTarget] = useState<AppUser | null>(null);
   const [levelTarget, setLevelTarget] = useState<AppUser | null>(null);
   const { levels } = useLoanLevels(true);
   const [selectedCode, setSelectedCode] = useState<string>('');
@@ -230,12 +229,12 @@ export default function AdminUsers() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-surface-border bg-surface-base/40">
-                <th className="text-left px-5 py-3 text-text-secondary font-semibold">Usuario</th>
-                <th className="text-left px-5 py-3 text-text-secondary font-semibold">Nivel</th>
-                <th className="text-center px-5 py-3 text-text-secondary font-semibold">Familiar</th>
-                <th className="text-left px-5 py-3 text-text-secondary font-semibold">Código Promocional</th>
-                <th className="text-center px-5 py-3 text-text-secondary font-semibold">Estado</th>
-                {isSuperAdmin && <th className="text-center px-5 py-3 text-text-secondary font-semibold">Acción</th>}
+                <th className="text-left px-4 py-3 text-text-secondary font-semibold whitespace-nowrap">Usuario</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-semibold whitespace-nowrap">Nivel</th>
+                <th className="text-center px-4 py-3 text-text-secondary font-semibold whitespace-nowrap">Familiar</th>
+                <th className="text-left px-4 py-3 text-text-secondary font-semibold whitespace-nowrap">Código Promocional</th>
+                <th className="text-center px-4 py-3 text-text-secondary font-semibold whitespace-nowrap">Estado</th>
+                {isSuperAdmin && <th className="text-center px-4 py-3 text-text-secondary font-semibold whitespace-nowrap">Acción</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-700/50">
@@ -246,13 +245,13 @@ export default function AdminUsers() {
                 <tr
                   key={user.id}
                   tabIndex={0}
-                  onClick={() => setProfileTarget(user)}
-                  onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setProfileTarget(user); } }}
-                  title="Ver perfil de préstamos"
+                  onClick={() => void navigate(`/admin/users/${user.id}`)}
+                  onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); void navigate(`/admin/users/${user.id}`); } }}
+                  title="Ver detalle del usuario"
                   className="hover:bg-surface-elevated/20 transition-colors cursor-pointer focus:outline-none focus-visible:bg-surface-elevated/30"
                 >
                   {/* Usuario */}
-                  <td className="px-5 py-4">
+                  <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-white">{user.name ?? '—'}</p>
                       {badge && (
@@ -266,14 +265,14 @@ export default function AdminUsers() {
                   </td>
 
                   {/* Nivel */}
-                  <td className="px-5 py-4">
+                  <td className="px-4 py-3">
                     <span className={`text-xs px-2 py-0.5 rounded border font-semibold whitespace-nowrap ${levelColor(user.level)}`}>
                       {levels.find((l) => l.level === user.level)?.name ?? user.level}
                     </span>
                   </td>
 
                   {/* Familiar */}
-                  <td className="px-5 py-4 text-center">
+                  <td className="px-4 py-3 text-center">
                     {user.familyCode
                       ? <span title="Familiar asignado" className="inline-flex"><CheckCircle2 size={16} className="text-brand-green-light" /></span>
                       : <span title="Sin código de familia" className="inline-flex"><XCircle size={16} className="text-text-muted" /></span>
@@ -281,7 +280,7 @@ export default function AdminUsers() {
                   </td>
 
                   {/* Código promocional */}
-                  <td className="px-5 py-4">
+                  <td className="px-4 py-3">
                     {user.promoCode
                       ? (
                         <span className="inline-flex items-center gap-1.5 bg-brand-green/10 border border-brand-green/30 text-brand-green-light text-xs px-2.5 py-1 rounded-lg font-mono font-semibold">
@@ -294,32 +293,32 @@ export default function AdminUsers() {
                   </td>
 
                   {/* Estado */}
-                  <td className="px-5 py-4 text-center">
+                  <td className="px-4 py-3 text-center">
                     {user.isBlocked
                       ? <span className="bg-red-500/20 text-red-400 text-xs font-bold px-2 py-1 rounded-full">BLOQUEADO</span>
                       : <span className="bg-brand-green/20 text-brand-green-light text-xs font-bold px-2 py-1 rounded-full">ACTIVO</span>}
                   </td>
 
-                  {/* Acción (solo SUPER_ADMIN) — no abre el perfil */}
+                  {/* Acción (solo SUPER_ADMIN) — no abre el detalle */}
                   {isSuperAdmin && (
-                    <td className="px-5 py-4 text-center cursor-default" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                      <div className="inline-flex flex-wrap items-center justify-center gap-2 max-w-52 whitespace-nowrap">
+                    <td className="px-4 py-3 text-center cursor-default" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <div className="inline-flex flex-nowrap items-center justify-center gap-1.5 whitespace-nowrap">
                         <button
                           onClick={() => openEdit(user)}
-                          className="bg-brand-violet/10 hover:bg-brand-violet text-brand-violet hover:text-white border border-brand-violet/30 hover:border-brand-violet px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                          className="bg-brand-violet/10 hover:bg-brand-violet text-brand-violet hover:text-white border border-brand-violet/30 hover:border-brand-violet px-2.5 py-1 rounded-lg text-xs font-bold transition-all"
                         >
                           Código
                         </button>
                         <button
                           onClick={() => setLevelTarget(user)}
-                          className="bg-brand-green/10 hover:bg-brand-green text-brand-green-light hover:text-white border border-brand-green/30 px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                          className="bg-brand-green/10 hover:bg-brand-green text-brand-green-light hover:text-white border border-brand-green/30 px-2.5 py-1 rounded-lg text-xs font-bold transition-all"
                         >
                           Nivel
                         </button>
                         {!isSelf && user.role !== 'SUPER_ADMIN' && (
                           <button
                             onClick={() => setRoleTarget(user)}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${user.role === 'ADMIN'
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-all ${user.role === 'ADMIN'
                               ? 'bg-surface-elevated/50 hover:bg-surface-elevated text-text-secondary hover:text-white border-surface-border'
                               : 'bg-sky-500/10 hover:bg-sky-500 text-sky-400 hover:text-white border-sky-500/30'}`}
                           >
@@ -330,7 +329,7 @@ export default function AdminUsers() {
                           <button
                             onClick={() => void handleToggleBlock(user)}
                             disabled={togglingBlock === user.id}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-50 ${user.isBlocked
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-all disabled:opacity-50 ${user.isBlocked
                               ? 'bg-brand-green/10 hover:bg-brand-green text-brand-green-light hover:text-white border-brand-green/30'
                               : 'bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border-red-500/30'}`}
                           >
@@ -346,10 +345,6 @@ export default function AdminUsers() {
             </tbody>
           </table>
         </div>
-      )}
-
-      {profileTarget && (
-        <UserLoanProfileModal user={profileTarget} levels={levels} onClose={() => setProfileTarget(null)} />
       )}
 
       {levelTarget && (
